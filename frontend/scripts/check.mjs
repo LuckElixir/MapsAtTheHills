@@ -129,3 +129,57 @@ test('visual directions follow the route and change levels only at stairs', asyn
     }
   }
 })
+
+test('labels are inside rooms on the correct side of their hall', async () => {
+  const { default: campus } = await import('../src/campus.json', {
+    with: { type: 'json' },
+  })
+  const { default: floors } = await import('../src/floors.json', {
+    with: { type: 'json' },
+  })
+  campus.forEach(({ doors, centers }, level) => {
+    const rings = floors[level].rooms
+      .split('Z')
+      .filter(Boolean)
+      .map((path) =>
+        path
+          .slice(1)
+          .split(' ')
+          .map((pair) => pair.split(',').map(Number)),
+      )
+    function contains([x, y], ring) {
+      return (
+        ring.filter(([a, b], i) => {
+          const [c, d] = ring[(i + 1) % ring.length]
+          return b > -y !== d > -y && x < ((c - a) * (-y - b)) / (d - b) + a
+        }).length %
+          2 ===
+        1
+      )
+    }
+    for (const [room, entries] of Object.entries(doors)) {
+      if (!/^[A-Z]\d/.test(room)) continue
+      const pos = centers[room]
+      assert.ok(pos && rings.some((r) => contains(pos, r)), room)
+      const [, [x, y], [u, v]] = entries[0]
+      assert.ok((pos[0] - x) * (u - x) + (pos[1] - y) * (v - y) > 0, room)
+    }
+  })
+  assert.ok(campus[0].centers.D24[0] < campus[0].centers.D25[0])
+  assert.equal(campus[0].doors.D26A[0][0], 5)
+  assert.ok(campus[1].centers.D68[1] < campus[1].centers.D66[1])
+})
+test('opposite doors get distinct pins, repeated classes share a pin', async () => {
+  const { trace, stopPins } = await import('../src/routes.ts')
+  const trips = ['N01', 'N08', 'N08'].map((room, i, rooms) => ({
+    room,
+    steps: trace(rooms[i - 1] ?? 'Main entrance', room),
+  }))
+  const pins = stopPins(trips, 0)
+  assert.deepEqual(
+    pins.map((p) => p.ids),
+    [[1], [2, 3]],
+  )
+  assert.ok(pins[0].p[0] < 0 && pins[1].p[0] > 0)
+  assert.deepEqual(stopPins(trips, 1), [])
+})

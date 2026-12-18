@@ -112,13 +112,13 @@ export function trace(from: string, to: string): Step[] {
     ends = doors.get(to)
   if (!starts || !ends) return []
   if (from === to) {
-    const { node } = starts[0]
+    const { node, outside } = starts[0]
     return [
       {
         text: 'Stay in ' + to + '.',
         kind: 'stay',
-        a: node.xy,
-        b: node.xy,
+        a: outside,
+        b: outside,
         heading: 0,
         floor: node.floor,
       },
@@ -199,7 +199,7 @@ export function trace(from: string, to: string): Step[] {
     )
       j++
     const landmark = path
-      .slice(i + 1, j + 1)
+      .slice(i + 1, j)
       .flatMap((n) => n.labels)
       .find((n) => n !== to && n !== from)
     const meters = Math.max(1, Math.round(distance(a.xy, path[j].xy)))
@@ -234,4 +234,29 @@ export function trace(from: string, to: string): Step[] {
     to + ' is ' + where + '.',
   )
   return steps
+}
+
+// Opposite rooms can share one hallway vertex. Anchor numbered markers on
+// the room side, and consolidate repeat visits only for the same destination.
+export function stopPins(
+  trips: { room: string; steps: Step[] }[],
+  level: number,
+) {
+  const pins: { p: XY; label: string; ids: number[] }[] = []
+  trips.forEach(({ steps, room }, i) => {
+    const end = steps.at(-1)
+    if (!end || end.floor !== level) return
+    const len = distance(end.a, end.b)
+    const p =
+      end.kind === 'arrive' && len > 0 && len < 2.4
+        ? end.a.map((v, k) => v + ((end.b[k] - v) * 2.4) / len)
+        : end.b
+    const label = resolve(room) ?? room
+    const known = pins.find(
+      (pin) => pin.label === label && distance(pin.p, p) < 2,
+    )
+    if (known) known.ids.push(i + 1)
+    else pins.push({ p, label, ids: [i + 1] })
+  })
+  return pins
 }

@@ -8,7 +8,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
-import type { Step } from './routes'
+import { stopPins, type Step } from './routes'
 import floors from './floors.json'
 import campus from './campus.json'
 import './atlas.css'
@@ -36,21 +36,18 @@ const colors: Record<string, string> = {
 const landmarks: [string, number, XY][] = [
   ['Gym', 0, [-56.5, 93]],
   ['Cafeteria', 0, [-56, 46]],
-  ['Theater', 0, [-98, 38]],
-  ['Media', 0, [0, 39]],
-  ['Atrium', 1, [0, 39]],
+  ['Auditorium', 0, [-98, 38]],
+  ['Media center', 0, [0, 39]],
+  ['Mezzanine', 1, [0, 39]],
 ]
 const stairs = [
   [0, 11.51],
   [-31.81, 39.06],
   [31.81, 39.06],
 ]
+// Labels use the room interiors, independent of hallway width or door angle.
 const labels = campus.map((f) =>
-  Object.entries(f.doors).flatMap(([code, entries]) => {
-    if (code.length > 4) return []
-    const [, p, d] = entries[0] as [number, XY, XY]
-    return [{ code, pos: advance(p, heading(p, d), 5.8) }]
-  }),
+  Object.entries(f.centers).map(([code, pos]) => ({ code, pos })),
 )
 
 // The mesh paths are in Blender metres with SVG's vertical axis reversed.
@@ -73,6 +70,13 @@ function Base({ level, detail = false }: { level: number; detail?: boolean }) {
         stroke="#9db3cb"
         strokeWidth=".32"
       />
+      {level === 1 && (
+        <path
+          d="M-8.3 -9.41V-1.67 M8.3 -9.41V-1.67"
+          stroke="#9db3cb"
+          strokeWidth=".32"
+        />
+      )}
       {Object.entries(f).map(
         ([k, d]) =>
           colors[k] && (
@@ -95,17 +99,20 @@ function Base({ level, detail = false }: { level: number; detail?: boolean }) {
         {landmarks.map(
           ([label, l, p]) =>
             l === level && (
-              <text
-                key={label}
-                transform={at(p)}
-                fontSize={detail ? 2.3 : 3.25}
-              >
+              <text key={label} transform={at(p)} fontSize={detail ? 2 : 2.65}>
                 {label}
               </text>
             ),
         )}
         {labels[level].map(({ code, pos }) => (
-          <text key={code} transform={at(pos)} fontSize={detail ? 1.52 : 1.66}>
+          <text
+            key={code}
+            transform={at(pos)}
+            fontSize={detail ? 1.48 : 1.56}
+            stroke="#edf4fa"
+            strokeWidth=".28"
+            paintOrder="stroke"
+          >
             {code}
           </text>
         ))}
@@ -191,15 +198,7 @@ function Overview({
   const steps = trips
     .flatMap((t, i) => (selected < 0 || selected === i ? t.steps : []))
     .filter((s) => s.floor === level)
-  const pins: { p: XY; label: string; ids: number[] }[] = []
-  trips.forEach(({ steps, room }, i) => {
-    const end = steps.at(-1)
-    if (!end || end.floor !== level) return
-    const p = end.a
-    const known = pins.find((pin) => dist(pin.p, p) < 0.2)
-    if (known) known.ids.push(i + 1)
-    else pins.push({ p, label: room, ids: [i + 1] })
-  })
+  const pins = stopPins(trips, level)
   const occupied: XY[] = []
   const start = trips[selected]?.steps[0]
   const track = steps
@@ -276,6 +275,9 @@ function Overview({
             ]),
           ),
         )
+        const roomCenter = labels[level].find((l) => l.code === label)?.pos
+        if (roomCenter)
+          choices.sort((a, b) => dist(a, roomCenter) - dist(b, roomCenter))
         const pos =
           choices.find(
             (c) =>
@@ -302,7 +304,7 @@ function Overview({
                 ? mint
                 : '#64798e'
         return (
-          <g key={point(p)}>
+          <g key={label + point(p)}>
             <path
               d={'M' + point(p) + 'L' + point(pos)}
               stroke={color}
