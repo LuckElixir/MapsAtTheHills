@@ -13,6 +13,7 @@ import floors from './floors.json'
 import stairData from './stairs.json'
 import campus from './campus.json'
 import './atlas.css'
+import { pronounce, expandDistances } from './reading'
 
 type XY = number[]
 const blue = '#1259e7',
@@ -496,9 +497,15 @@ export function Atlas({ trips }: { trips: Trip[] }) {
           <b>Custom or unmapped trips omitted</b>
         )}
       </div>
-      <dialog ref={dialog} className="largeMap">
+      <dialog
+        aria-label="Enlarged school map"
+        ref={dialog}
+        className="largeMap"
+      >
         <div className="dialogBar">
-          <strong>{name(large)}</strong>
+          <strong role="status">
+            {name(large)} · {zoom * 100}%
+          </strong>
           <button
             aria-label="Zoom out"
             disabled={zoom <= 1}
@@ -524,7 +531,12 @@ export function Atlas({ trips }: { trips: Trip[] }) {
           </button>
         </div>
         {controls}
-        <div className="mapWindow">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Scrollable floor plan"
+          className="mapWindow"
+        >
           <div style={{ width: zoom * 100 + '%', height: zoom * 65 + 'dvh' }}>
             <Overview trips={trips} level={large} selected={selected} />
           </div>
@@ -660,13 +672,28 @@ export function Turns({ steps, pov }: { steps: Step[]; pov: boolean }) {
     <>
       <ol className="textDirections">
         {steps.map((step, i) => (
-          <li key={i}>{step.text} </li>
+          <li key={i}>
+            <span className="floorTag">{name(step.floor)}. </span>
+            {expandDistances(step.text)}{' '}
+          </li>
         ))}
       </ol>
       <ol className="turns">
         {steps.map((s, i) => (
           <li key={i}>
             <button
+              aria-label={pronounce(
+                'Step ' +
+                  (i + 1) +
+                  ' of ' +
+                  steps.length +
+                  '. ' +
+                  name(s.floor) +
+                  '. ' +
+                  s.text +
+                  ' Open details.',
+              )}
+              aria-haspopup="dialog"
               onClick={() => {
                 set(i)
                 modal.current?.showModal()
@@ -689,6 +716,7 @@ export function Turns({ steps, pov }: { steps: Step[]; pov: boolean }) {
       </ol>
       <dialog
         className="turnDialog"
+        aria-label="Turn details"
         ref={modal}
         onKeyDown={(e) => {
           if (e.key === 'ArrowLeft' && current) set(current - 1)
@@ -722,7 +750,14 @@ export function Turns({ steps, pov }: { steps: Step[]; pov: boolean }) {
           </button>
         </div>
         <Turn key={current} s={s} pov={pov} />
-        <h2>{s.text}</h2>
+        <div role="status" aria-atomic="true">
+          <h2>
+            <span className="srOnly">
+              {name(s.floor)}. Step {current + 1} of {steps.length}.{' '}
+            </span>
+            {s.text}
+          </h2>
+        </div>
       </dialog>
     </>
   )

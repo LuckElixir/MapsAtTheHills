@@ -41,3 +41,13 @@ The revised geometry removes the extra divider inside D31A and D67, moves the si
 ```sh
 blender -b --factory-startup -t 4 -P scripts/model.py -- /absolute/output/directory
 ```
+
+## Accessibility and audio
+
+Open **Accessibility** in the header on either screen. Sound effects are off initially. Turning them on enables quiet Web Audio tones for selections, successful uploads, errors, changes of stop, stairs and completion. Text-first guide replaces interactive maps and turn thumbnails with a numbered list on screen. Large text, high contrast and reduced motion work independently. Only those five preferences are saved in local storage. Text-only printing remains a separate control.
+
+Use the skip links at the start of the page to get to the main content or day and quarter controls. The reader starts at a chosen class. Play guide reads through the end, Read step reads one instruction, and Resume repeats the paused step. With focus on a reader button, use Left and Right for adjacent instructions. Escape stops speech. Enter and Space activate buttons normally. The reader never starts automatically.
+
+Speech uses on-device English voices exposed by the browser. If none are available, the reader still supports step navigation and live announcements. Save text guide downloads the selected day as UTF-8 text for offline use, screen readers or refreshable braille displays. The file includes class and room information and any custom instructions. Keep downloads private.
+
+The guide is for advance planning. It has no live positioning, obstacle detection or step-free routing. Verify the route and any restrictions with school staff or an orientation and mobility specialist before using it.

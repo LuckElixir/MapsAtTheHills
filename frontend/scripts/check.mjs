@@ -363,3 +363,43 @@ test('nonconsecutive returns to a room keep the exact stop numbers', async () =>
     [1, 3, 5, 7],
   )
 })
+
+test('on-device speech spells room codes and keeps long notes intact', async () => {
+  const { pronounce, speechParts } = await import('../src/reading.ts')
+  assert.equal(
+    pronounce('N08 to D26A, ~12 m. GYM4.'),
+    'N 0 8 to D 2 6 A, about 12 meters. gym section 4.',
+  )
+  const note = 'Take the second door on the right. '.repeat(22).trim()
+  const parts = speechParts(note)
+  assert.ok(parts.every((p) => p.length <= 125))
+  assert.equal(parts.join(' '), note)
+})
+test('the spoken and text guides include floors, warnings, overrides and repeated stops', async () => {
+  const { readingPlan } = await import('../src/reading.ts')
+  const { trace } = await import('../src/routes.ts')
+  const trip = (from, to) => ({
+    from,
+    to,
+    room: to,
+    steps: trace(from ?? 'Main entrance', to),
+    period: '1',
+    course: 'Test',
+  })
+  const trips = [
+    trip('Main entrance', 'D48'),
+    trip('D48', 'D48'),
+    trip('D48', 'unknown'),
+    trip(undefined, 'N01'),
+    { ...trip('N01', 'N02'), note: 'Use the marked door.', steps: [] },
+  ]
+  const { lines, transcript } = readingPlan(trips, 'B', 2, 1)
+  assert.match(transcript, /Day B, quarter 2/)
+  assert.match(transcript, /could not be read/)
+  assert.match(transcript, /Upper floor. Stay in D48/)
+  assert.match(transcript, /Room unmapped/)
+  assert.match(transcript, /restarts at the main entrance/)
+  assert.match(transcript, /Use the marked door/)
+  assert.ok(lines.some((l) => l.stairs))
+  assert.ok(lines.every((l) => transcript.includes(l.text)))
+})
