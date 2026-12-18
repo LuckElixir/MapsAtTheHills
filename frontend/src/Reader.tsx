@@ -167,7 +167,7 @@ export default function Reader({
   }
   function download() {
     const link = document.createElement('a')
-    link.download = 'PHHS-Day-' + day + '-Q' + q + '.txt'
+    link.download = 'Mysomap-Day-' + day + '-Q' + q + '.txt'
     const url = URL.createObjectURL(
       new Blob([expandDistances(transcript)], {
         type: 'text/plain;charset=utf-8',

@@ -624,8 +624,8 @@ export default function App() {
       document.getElementById('upload')?.focus({ preventScroll: true })
     previous.current = !!guide
     document.title = guide
-      ? 'Class guide · Maps at the Hills'
-      : 'Maps at the Hills · PHHS Class Guide'
+      ? 'Class guide · Mysomap'
+      : 'Mysomap · PHHS Class Guide'
   }, [guide])
   function open(rows: Stop[], skipped = 0, demo = false) {
     if (prefs.sounds) cue(skipped ? 'warning' : 'ready')
@@ -666,7 +666,7 @@ export default function App() {
         <nav>
           <button className="brand" onClick={back}>
             <img src="./favicon.svg" alt="" />
-            Maps at the Hills
+            Mysomap
           </button>
           <Access prefs={prefs} change={change} />
           {!guide && (

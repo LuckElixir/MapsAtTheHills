@@ -1,4 +1,4 @@
-# Maps at the Hills
+# Mysomap
 
 A client-side guide for Parsippany Hills High School. Choose a text-based PHHS schedule PDF (up to 10 MB and 10 pages), enter a schedule manually, or explore the fictional sample. Select a day and quarter, check the period order, then print the guide or choose Save as PDF. Select Print all days to get A–D together for the quarter. No account or backend is required.
 
