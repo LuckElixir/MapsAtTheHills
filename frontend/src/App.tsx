@@ -367,9 +367,14 @@ function Guide({
                 </div>
                 <div>
                   <h2>
+                    <span className="printOnly stopNumber">{i + 1}. </span>
                     {time && <small>{time} · </small>}
                     {block ? 'Block ' + block + ' · ' : period + ' · '}
-                    {course || 'Class'} <span>{room || 'Room unknown'}</span>
+                    {course === period ||
+                    (/^Lunch/i.test(period) && course === 'Lunch')
+                      ? ''
+                      : course || 'Class'}{' '}
+                    <span>{room || 'Room unknown'}</span>
                   </h2>
                   {to === 'Gymnasium' && !resolve(room) && (
                     <p>

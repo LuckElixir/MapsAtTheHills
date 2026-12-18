@@ -41,7 +41,7 @@ const landmarks: [string, number, XY][] = [
   ['Media center', 0, [0, 46]],
   ['Mezzanine', 1, [0, 46]],
 ]
-const stairs = stairData.map((s) => s.landing)
+const stairPoints = stairData.flatMap((s) => [s.landing, s.center])
 // Labels use the room interiors, independent of hallway width or door angle.
 const labels = campus.map((f) =>
   Object.entries(f.centers).map(([code, pos]) => ({ code, pos })),
@@ -64,12 +64,14 @@ function Base({
   detail = false,
   focus,
   pins = [],
+  visible,
 }: {
   level: number
   rotation?: number
   detail?: boolean
   focus?: string
   pins?: { label: string }[]
+  visible?: (p: XY, halfWidth: number) => boolean
 }) {
   const f = floors[level]
   const highlight =
@@ -150,6 +152,7 @@ function Base({
         {landmarks.map(
           ([label, l, p]) =>
             l === level &&
+            (!visible || visible(p, label.length * 0.65)) &&
             !pins.some((pin) => pin.label === label) && (
               <text
                 key={label}
@@ -162,6 +165,7 @@ function Base({
         )}
         {labels[level].map(
           ({ code, pos }) =>
+            (!visible || visible(pos, code.length * 0.54)) &&
             !pins.some((pin) => pin.label === code) && (
               <text
                 key={code}
@@ -169,9 +173,6 @@ function Base({
                 fontWeight={focus === code ? 900 : undefined}
                 transform={at(pos) + ` rotate(${-rotation})`}
                 fontSize={detail ? 1.48 : 1.56}
-                stroke="#edf4fa"
-                strokeWidth=".28"
-                paintOrder="stroke"
               >
                 {code}
               </text>
@@ -267,7 +268,12 @@ function Overview({
   const steps = trips
     .flatMap((t, i) => (selected < 0 || selected === i ? t.steps : []))
     .filter((s) => s.floor === level)
-  const pins = stopPins(trips, level)
+  const pins = stopPins(trips, level).filter(
+    (pin) =>
+      selected < 0 ||
+      pin.ids.includes(selected + 1) ||
+      (selected > 0 && pin.ids.includes(selected)),
+  )
   const occupied: XY[] = []
   const start = trips[selected]?.steps[0]
   const track = steps
@@ -311,14 +317,23 @@ function Overview({
           strokeDasharray="1 5"
         />
       )}
-      {stairs.map(
-        (p) =>
+      {stairData.map(
+        ({ landing, center, name }) =>
           steps.some(
             (s) =>
               (['stairs', 'orient'].includes(s.kind) ||
-                (s.kind === 'walk' && p === stairs.at(-1))) &&
-              dist(s.a, p) < 0.1,
-          ) && <Stair p={p} key={point(p)} size={1.15} />,
+                (s.kind === 'walk' && name === 'media center')) &&
+              dist(s.a, landing) < 0.1,
+          ) && (
+            <g key={name}>
+              <path
+                d={'M' + point(landing) + 'L' + point(center)}
+                stroke={purple}
+                strokeWidth="1.7"
+              />
+              <Stair p={center} size={0.82} />
+            </g>
+          ),
       )}
       {start?.floor === level && (
         <circle
@@ -338,11 +353,8 @@ function Overview({
         </g>
       )}
       {pins.map(({ p, ids, label }) => {
-        const text =
-          (ids.length > 3 ? ids[0] + '…' + ids.at(-1) : ids.join('·')) +
-          '  ' +
-          label.slice(0, 10)
-        const w = text.length * 2.05 + 4
+        const text = ids.join('·') + '  ' + label
+        const w = Math.min(xr - xl - 2, text.length * 2.05 + 4)
         const choices = [...Array(6)].flatMap((_, i) =>
           (p[1] > 70 ? [1, -1] : [-1, 1]).flatMap((sign) =>
             [0, -10, 10].map((dx) => [
@@ -357,14 +369,14 @@ function Overview({
         const pos =
           choices.find(
             (c) =>
-              c[1] > -3 &&
+              c[1] > -4 &&
               c[1] < (level ? 115 : 126) &&
               ![...occupied].some(
                 (o) =>
                   Math.abs(c[0] - o[0]) < (o[2] + w) / 2 + 1 &&
                   Math.abs(c[1] - o[1]) < 9,
               ) &&
-              ![...pins.map((pin) => pin.p), ...stairs].some(
+              ![...pins.map((pin) => pin.p), ...stairPoints].some(
                 (o) =>
                   Math.abs(c[0] - o[0]) < w / 2 + 2 &&
                   Math.abs(c[1] - o[1]) < 6,
@@ -407,7 +419,7 @@ function Overview({
               <text
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize="3.5"
+                fontSize={Math.min(3.5, (w - 3) / (text.length * 0.58))}
                 fontWeight="800"
                 fill="white"
               >
@@ -535,7 +547,12 @@ function Turn({ s, pov }: { s: Step; pov: boolean }) {
     : kind === 'exit'
       ? a
       : advance(origin, dir, orient ? 6 : 0)
-  const center = [(origin[0] + end[0]) / 2, (origin[1] + end[1]) / 2]
+  const bay =
+    (stairs || orient) &&
+    stairData.find((st) => dist(st.landing, origin) < 0.1)?.center
+  const center = bay
+    ? origin
+    : [(origin[0] + end[0]) / 2, (origin[1] + end[1]) / 2]
   const { rotation, width, offsetX, offsetY } = turnFrame(s, pov)
   const scale = width / 36
   const tail = advance(origin, h, -5 * scale)
@@ -549,7 +566,28 @@ function Turn({ s, pov }: { s: Step; pov: boolean }) {
         : orient
           ? [a, end]
           : [tail, origin, target]
+  if (bay) {
+    if (stairs) pts.push(bay)
+    else pts.unshift(bay)
+  }
   const path = 'M' + pts.map(point).join('L')
+  // On very short walks a full arrowhead can cover the bend.
+  const arrowSize = walking
+    ? Math.min(scale, Math.max(0.32, dist(a, b) / 2.4))
+    : scale
+  // Cropped digits can make a neighboring room appear to have another ID.
+  // Check the upright label bounds in the rotated camera frame.
+  const rad = (rotation * Math.PI) / 180
+  const cos = Math.cos(rad),
+    sin = Math.sin(rad)
+  function visible(p: XY, halfWidth: number) {
+    const dx = p[0] - center[0],
+      dy = p[1] - center[1]
+    return (
+      Math.abs(dx * cos + dy * sin - offsetX) + halfWidth < width / 2 &&
+      Math.abs(dx * sin - dy * cos - offsetY) + 1.1 < width / 3.28
+    )
+  }
   const angle = dir
   return (
     <svg
@@ -562,13 +600,19 @@ function Turn({ s, pov }: { s: Step; pov: boolean }) {
       aria-hidden="true"
     >
       <g transform={`rotate(${rotation} ${center[0]} ${-center[1]})`}>
-        <Base level={floor} detail rotation={rotation} focus={s.room} />
+        <Base
+          level={floor}
+          detail
+          rotation={rotation}
+          focus={s.room}
+          visible={visible}
+        />
         <g fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d={path} stroke="white" strokeWidth={scale * 2.4} />
           <path d={path} stroke={blue} strokeWidth={scale * 1.45} />
         </g>
         {stairs || orient ? (
-          <Stair rotation={rotation} p={origin} size={scale * 0.84} />
+          <Stair rotation={rotation} p={bay || origin} size={scale * 0.84} />
         ) : (
           <circle
             transform={at(pts[0])}
@@ -595,7 +639,7 @@ function Turn({ s, pov }: { s: Step; pov: boolean }) {
                 ' rotate(' +
                 (-angle * 180) / Math.PI +
                 ') scale(' +
-                scale +
+                arrowSize +
                 ')'
               }
               fill={blue}
@@ -614,6 +658,11 @@ export function Turns({ steps, pov }: { steps: Step[]; pov: boolean }) {
   const s = steps[current] ?? steps[0]
   return (
     <>
+      <ol className="textDirections">
+        {steps.map((step, i) => (
+          <li key={i}>{step.text} </li>
+        ))}
+      </ol>
       <ol className="turns">
         {steps.map((s, i) => (
           <li key={i}>

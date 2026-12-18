@@ -304,3 +304,62 @@ test('repeated gym sections keep the pin at the shared entrance', async () => {
   assert.equal(pins[0].label, 'Gymnasium')
   assert.deepEqual(pins[0].ids, [1, 2])
 })
+
+test('a listed lunch replaces the default, and a dropped period alone does not create a trip', () => {
+  const item = {
+    period: '1',
+    course: 'Music',
+    days: 'ABCD',
+    term: 'FY',
+    room: 'D39',
+  }
+  const lunch = { ...item, period: 'Lunch', course: 'Lunch', room: 'Cafeteria' }
+  const schedule = [item, { ...item, period: '5' }, lunch]
+  assert.deepEqual(
+    dayPlan(schedule, 'A', 1).map((s) => s.room),
+    ['D39', 'Cafeteria', 'D39'],
+  )
+  assert.deepEqual(dayPlan([item], 'B', 1), [])
+  const half = { ...item, period: 'LAB A', room: 'D67' }
+  assert.deepEqual(
+    dayPlan([...schedule, half], 'A', 1).map((s) => s.room),
+    ['D39', 'D67', 'Cafeteria', 'D39'],
+  )
+  assert.equal(dayPlan([{ ...item, period: 'LAB' }], 'A', 1)[0].room, 'D39')
+})
+
+test('rotation export accepts a separate room value and space before AM', () => {
+  const cells = [
+    [50, 20, 'Sample High School Q2'],
+    ...[...'ABCD'].map((d, i) => [135 + 120 * i, 50, d]),
+    [30, 80, 'Block 1'],
+    [30, 92, '7:40 AM'],
+    [135, 80, 'Art'],
+    [135, 92, 'Example'],
+    [135, 104, 'Room:'],
+    [177, 104, 'D52 FY'],
+    [255, 80, 'Music'],
+    [255, 92, 'Example'],
+    [255, 104, 'Room:'],
+  ]
+  const result = parseRotation(cells.map(([x, y, text]) => ({ x, y, text })))
+  assert.equal(result.skipped, 1)
+  assert.deepEqual(
+    result.rows.map(({ room, time, days }) => [room, time, days]),
+    [['D52', '7:40 AM', 'A']],
+  )
+})
+
+test('nonconsecutive returns to a room keep the exact stop numbers', async () => {
+  const { trace, stopPins } = await import('../src/routes.ts')
+  const trips = ['D52', 'D53', 'D52', 'Cafeteria', 'D52', 'D51', 'D52'].map(
+    (room, i, all) => ({
+      room,
+      steps: trace(all[i - 1] ?? 'Main entrance', room),
+    }),
+  )
+  assert.deepEqual(
+    stopPins(trips, 1).find((pin) => pin.label === 'D52').ids,
+    [1, 3, 5, 7],
+  )
+})

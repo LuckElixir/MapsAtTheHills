@@ -134,6 +134,9 @@
   min-width: 38px;
   padding: 8px 0;
 }
+.textDirections {
+  display: none;
+}
 .turns {
   list-style: none;
   display: grid;
@@ -321,19 +324,26 @@ dialog::backdrop {
   }
   .guide article {
     display: block;
-    break-inside: auto;
+    break-inside: avoid;
   }
   .guide article .period {
-    float: left;
-    min-width: 6mm;
-    width: auto;
-    height: auto;
-    font-size: 11pt;
-    padding: 0 1mm;
-    margin-right: 2mm;
-    border: 1px solid;
-    border-radius: 2mm;
+    display: none;
   }
+  .sheet article .stopNumber {
+    display: inline;
+    margin: 0;
+  }
+  .turns li button,
+  .instruction,
+  .picture > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .mapHeading,
+  .legend span {
+    white-space: nowrap;
+  }
+
   .sheet article h2,
   .sheet article .leg,
   .sheet article p {
@@ -369,8 +379,10 @@ dialog::backdrop {
     overflow: hidden;
   }
   .picture > span {
-    font-size: 6pt;
-    padding: 0 1mm;
+    font-size: 6.5pt;
+    letter-spacing: 0;
+    text-transform: none;
+    padding: 0 0.6mm;
     box-shadow: none;
     text-shadow: 0 0 2px white;
   }
@@ -390,16 +402,13 @@ dialog::backdrop {
   .compact article {
     break-inside: avoid;
   }
-  .compact .turns li,
-  .compact .turns li button,
-  .compact .instruction {
-    display: inline !important;
-    font-size: 9.5pt;
-    padding: 0;
-    margin-right: 1mm;
-  }
-  .compact .turns .picture {
+  .compact .turns {
     display: none;
+  }
+  .compact .textDirections {
+    display: block;
+    font-size: 9.5pt;
+    line-height: 1.36;
   }
 }
 .mapWindow {

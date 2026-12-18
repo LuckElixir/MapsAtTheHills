@@ -67,6 +67,12 @@ def revised(code,path):
             cx=sum(x for x,y in pts)/len(pts)
             cy=sum(y for x,y in pts)/len(pts)
             return polygon(sorted(pts,key=lambda p:atan2(p[1]-cy,p[0]-cx)))
+        # The PNG shows one classroom opposite the east stairs on each
+        # level (D31A and D67). Remove the reconstruction's center seam.
+        if n == 15:
+            return polygon([(26.04,33.26),(29.39,39.06),(25.45,45.87),
+                            (13.97,39.24),(14.08,39.06),(12.69,36.66),(24.17,30.03)])
+        if n == 20: return ''
         if n in (12,39): return clip(pts,lambda x,y:36.86-y)
         if n in (16,34): return clip(pts,lambda x,y:y-41.26)
         if code in ('B02','B03'):

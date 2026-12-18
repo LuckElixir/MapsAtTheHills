@@ -86,10 +86,11 @@ export function dayPlan(rows: Stop[], day: string, quarter: number) {
           .filter((s) => s.period === period)
           .map((s) => ({ ...s, block: i + 1, time: times[i] })),
       )
-  const labs = current.filter((s) => /^LAB/i.test(s.period))
-  const extras = direct
-    ? []
-    : current.filter((s) => !/^([1-8]|LAB.*)$/i.test(s.period))
+  const midday = current.filter((s) => /^(LAB|Lunch)/i.test(s.period))
+  const extras = current.filter(
+    (s) => !s.block && !/^([1-8]|LAB.*|Lunch.*)$/i.test(s.period),
+  )
+  if (!blocks.length && !midday.length) return extras
   const lunch = (period: string, time: string): Stop => ({
     period,
     time,
@@ -98,20 +99,43 @@ export function dayPlan(rows: Stop[], day: string, quarter: number) {
     days: day,
     term: 'Q' + quarter,
   })
-  const mid = labs.length
+  // A scheduled lunch replaces the fallback. Only a split lunch needs
+  // separate A/B placeholders, and an unlettered lab occupies the full slot.
+  const split = midday.some((s) => /^(LAB|Lunch)\s*[AB]$/i.test(s.period))
+  const atTime = (s: Stop, time: string) => ({
+    ...s,
+    time: s.time || time,
+    room: s.room || (/^Lunch/i.test(s.period) ? 'Cafeteria' : ''),
+  })
+  const mid = split
     ? ['A', 'B'].flatMap((letter, i) => {
         const time = i ? '11:05 AM' : '10:40 AM'
-        const matches = labs.filter((s) => s.period.endsWith(letter))
-        return matches.length
-          ? matches.map((s) => ({ ...s, time }))
-          : [lunch('Lunch ' + letter, time)]
+        const matches = midday.filter(
+          (s) => s.period.toUpperCase().replace(/\s/g, '') === 'LAB' + letter,
+        )
+        if (matches.length) return matches.map((s) => atTime(s, time))
+        const listed =
+          midday.find(
+            (s) =>
+              s.period.toUpperCase().replace(/\s/g, '') === 'LUNCH' + letter,
+          ) ?? midday.find((s) => /^Lunch$/i.test(s.period))
+        return [
+          listed
+            ? atTime({ ...listed, period: 'Lunch ' + letter }, time)
+            : lunch('Lunch ' + letter, time),
+        ]
       })
-    : [lunch('Lunch', '10:40 AM')]
+    : midday.length
+      ? midday.map((s) => atTime(s, '10:40 AM'))
+      : blocks.length
+        ? [lunch('Lunch', '10:40 AM')]
+        : []
   return [
+    ...extras.filter((s) => /^(HR|AM)$/i.test(s.period)),
     ...blocks.filter((s) => s.block! <= 3),
     ...mid,
     ...blocks.filter((s) => s.block! > 3),
-    ...extras,
+    ...extras.filter((s) => !/^(HR|AM)$/i.test(s.period)),
   ]
 }
 
@@ -138,22 +162,35 @@ export function parseRotation(cells: Cell[]) {
   const rows: Stop[] = []
   let skipped = 0
   bands.forEach(({ text, y }, i) => {
-    if (text === 'Lunch') return
     const block = text.startsWith('Block') ? Number(text.slice(-1)) : undefined
-    const period = block ? String(block) : 'LAB ' + text.slice(-1)
+    const period = block
+      ? String(block)
+      : text === 'Lunch'
+        ? 'Lunch'
+        : 'LAB ' + text.slice(-1)
     const band = cells.filter(
       (c) => c.y >= y - 2 && c.y < (bands[i + 1]?.y ?? Infinity) - 2,
     )
     const time = band
-      .find((c) => c.x < a.x - width / 2 && /^\d+:\d\d[AP]M$/.test(c.text))
-      ?.text.replace(/([AP]M)$/, ' $1')
+      .find((c) => c.x < a.x - width / 2 && /^\d+:\d\d\s*[AP]M$/.test(c.text))
+      ?.text.replace(/\s*([AP]M)$/, ' $1')
     headers.forEach((header) => {
       const column = band
         .filter((c) => Math.abs(c.x - header!.x) < width / 2)
-        .sort((a, b) => a.y - b.y)
+        .sort((a, b) => a.y - b.y || a.x - b.x)
       if (!column.length) return
       const idx = column.findIndex((c) => /^Room:/i.test(c.text))
-      const room = column[idx]?.text.match(/^Room:\s*(\S+)/i)?.[1]
+      // Some exporters store the label and value in separate PDF text runs.
+      const roomLine = column[idx]
+      const room =
+        roomLine &&
+        column
+          .slice(idx)
+          .filter((c) => Math.abs(c.y - roomLine.y) < 2)
+          .map((c) => c.text)
+          .join(' ')
+          .match(/^Room:\s*(\S+)/i)?.[1]
+      if (text === 'Lunch' && !room) return
       if (!room || idx < 1) {
         skipped++
         return
