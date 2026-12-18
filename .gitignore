@@ -1,3 +1,16 @@
 *.mappy
 .DS_Store
+# Blender / 3D models
+*.blend
+*.blend1
+*.glb
+*.gltf
+*.fbx
+*.obj
+*.mtl
+*.stl
+*.dae
 
+# Model directories
+public/models/
+src/assets/models/
