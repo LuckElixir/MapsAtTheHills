@@ -183,3 +183,40 @@ test('opposite doors get distinct pins, repeated classes share a pin', async () 
   assert.ok(pins[0].p[0] < 0 && pins[1].p[0] > 0)
   assert.deepEqual(stopPins(trips, 1), [])
 })
+
+test('N-wing staircase works both ways with either media setting', async () => {
+  const { trace } = await import('../src/routes.ts')
+  for (const allow of [false, true]) {
+    for (const [from, to, dir] of [
+      ['N03', 'N11', 'up'],
+      ['N11', 'N03', 'down'],
+    ]) {
+      const steps = trace(from, to, allow)
+      const transfers = steps.filter((s) => s.kind === 'stairs')
+      assert.equal(transfers.length, 1)
+      assert.ok(transfers[0].text.includes('N-wing stairs ' + dir))
+      assert.ok(transfers[0].a[1] > 105)
+      assert.ok(steps.every((s) => s.a[1] > 98))
+    }
+  }
+})
+test('media access is opt-in, reversible and isolated between calls', async () => {
+  const { trace } = await import('../src/routes.ts')
+  for (const [from, to] of [
+    ['Media center', 'Mezzanine'],
+    ['Mezzanine', 'Media center'],
+  ]) {
+    const before = trace(from, to)
+    assert.ok(before.some((s) => s.text.includes('main stairs')))
+    assert.deepEqual(trace(from, to, false), before)
+    const enabled = trace(from, to, true)
+    assert.ok(
+      enabled.some(
+        (s) => s.kind === 'stairs' && s.text.includes('media center stairs'),
+      ),
+    )
+    for (let i = 1; i < enabled.length; i++)
+      assert.deepEqual(enabled[i].a, enabled[i - 1].b)
+    assert.deepEqual(trace(from, to), before)
+  }
+})

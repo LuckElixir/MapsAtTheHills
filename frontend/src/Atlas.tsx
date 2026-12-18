@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { stopPins, type Step } from './routes'
 import floors from './floors.json'
+import stairData from './stairs.json'
 import campus from './campus.json'
 import './atlas.css'
 
@@ -37,14 +38,10 @@ const landmarks: [string, number, XY][] = [
   ['Gym', 0, [-56.5, 93]],
   ['Cafeteria', 0, [-56, 46]],
   ['Auditorium', 0, [-98, 38]],
-  ['Media center', 0, [0, 39]],
-  ['Mezzanine', 1, [0, 39]],
+  ['Media center', 0, [0, 46]],
+  ['Mezzanine', 1, [0, 46]],
 ]
-const stairs = [
-  [0, 11.51],
-  [-31.81, 39.06],
-  [31.81, 39.06],
-]
+const stairs = stairData.map((s) => s.landing)
 // Labels use the room interiors, independent of hallway width or door angle.
 const labels = campus.map((f) =>
   Object.entries(f.centers).map(([code, pos]) => ({ code, pos })),
@@ -70,13 +67,6 @@ function Base({ level, detail = false }: { level: number; detail?: boolean }) {
         stroke="#9db3cb"
         strokeWidth=".32"
       />
-      {level === 1 && (
-        <path
-          d="M-8.3 -9.41V-1.67 M8.3 -9.41V-1.67"
-          stroke="#9db3cb"
-          strokeWidth=".32"
-        />
-      )}
       {Object.entries(f).map(
         ([k, d]) =>
           colors[k] && (
@@ -90,6 +80,32 @@ function Base({ level, detail = false }: { level: number; detail?: boolean }) {
             />
           ),
       )}
+      {stairData.map(({ name, center, heading }) => (
+        <g
+          className={name === 'media center' ? 'mediaStair' : undefined}
+          key={name}
+          transform={at(center) + ' rotate(' + -heading + ')'}
+        >
+          <rect
+            x="-3.5"
+            y="-2"
+            width="7"
+            height="4"
+            rx=".35"
+            fill="#ede6ff"
+            stroke="#8564be"
+            strokeWidth=".26"
+          />
+          {[-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map((x) => (
+            <path
+              key={x}
+              d={'M' + x + ' -1.88v3.76'}
+              stroke="#896ac4"
+              strokeWidth=".28"
+            />
+          ))}
+        </g>
+      ))}
       <g
         textAnchor="middle"
         dominantBaseline="central"
@@ -241,7 +257,10 @@ function Overview({
       {stairs.map(
         (p) =>
           steps.some(
-            (s) => ['stairs', 'orient'].includes(s.kind) && dist(s.a, p) < 0.1,
+            (s) =>
+              (['stairs', 'orient'].includes(s.kind) ||
+                (s.kind === 'walk' && p === stairs.at(-1))) &&
+              dist(s.a, p) < 0.1,
           ) && <Stair p={p} key={point(p)} size={1.15} />,
       )}
       {start?.floor === level && (

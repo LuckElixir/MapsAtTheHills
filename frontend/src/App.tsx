@@ -14,6 +14,7 @@ import {
   Plus,
   ArrowLeft,
   Pencil,
+  Settings2,
   Check,
 } from 'lucide-react'
 import { dayPlan, type Stop } from './schedule'
@@ -201,6 +202,8 @@ function Guide({
   demo: boolean
   back: () => void
 }) {
+  const [allowMedia, setAllowMedia] = useState(false)
+  const [settings, setSettings] = useState(false)
   const [compact, setCompact] = useState(false)
   const [allDays, setAllDays] = useState(false)
   const [activeDay, setDay] = useState('A')
@@ -238,7 +241,9 @@ function Guide({
         previous.trim().toUpperCase() === room.trim().toUpperCase()
 
       const steps =
-        note?.trim() || !to ? [] : trace(from ?? 'Main entrance', to)
+        note?.trim() || !to
+          ? []
+          : trace(from ?? 'Main entrance', to, allowMedia)
       return { ...stop, steps, from, to, previous, same, note, noteKey }
     })
     const missing = stops.filter((s) => !location(s.room))
@@ -280,7 +285,21 @@ function Guide({
             Day {day} · Quarter {q}
           </b>
         </div>
-        <Atlas trips={trips} key={JSON.stringify([key, stops, notes])} />
+        <Atlas
+          trips={trips}
+          key={JSON.stringify([key, stops, notes, allowMedia])}
+        />
+        {trips.some((t) =>
+          t.steps.some(
+            (s) =>
+              s.kind === 'stairs' && s.text.includes('media center stairs'),
+          ),
+        ) && (
+          <p className="warning">
+            This route uses the media center stairs. Confirm access before
+            walking.
+          </p>
+        )}
         <p className="note">
           Routes are approximate. Verify with staff and follow lunch
           restrictions. Start at the main entrance. Face out of each classroom
@@ -467,7 +486,10 @@ function Guide({
     )
   }
   return (
-    <main className={compact ? 'guide compact' : 'guide'}>
+    <main
+      data-media={allowMedia}
+      className={compact ? 'guide compact' : 'guide'}
+    >
       <div className="tools">
         <button onClick={back}>
           <ArrowLeft size={17} />
@@ -488,6 +510,15 @@ function Guide({
               Edit classes
             </>
           )}
+        </button>
+        <button
+          className="secondary"
+          aria-controls="route-settings"
+          aria-expanded={settings}
+          onClick={() => setSettings(!settings)}
+        >
+          <Settings2 />
+          Settings
         </button>
         <label className="printAll">
           <input
@@ -515,6 +546,21 @@ function Guide({
           <Printer />
           Print guide
         </button>
+      </div>
+      <div className="routeSettings" id="route-settings" hidden={!settings}>
+        <label>
+          <input
+            role="switch"
+            type="checkbox"
+            checked={allowMedia}
+            onChange={(e) => setAllowMedia(e.target.checked)}
+          />
+          Use media center stairs
+        </label>
+        <p>
+          Only turn this on if you have permission to use the stairs between the
+          media center and mezzanine. Applies to all days in this guide.
+        </p>
       </div>
       {(printAll
         ? [...'ABCD'].filter((d) => d === activeDay || days.includes(d))
