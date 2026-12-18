@@ -1,0 +1,109 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { parse, applies, dayPlan, parseRotation } from '../src/schedule.ts'
+import { directions, rooms, resolve } from '../src/routes.ts'
+
+test('PHHS table parsing stops before the bus section and excludes teacher fields', () => {
+  const rows = [
+    ['Per', 'Course', 'Sem', 'Days', 'Room', 'Teacher'],
+    ['4', 'Art', 'Q1', 'ABCD', 'E04', 'Example'],
+    ['4', 'Health', 'S2', 'ABCD', 'D26A', 'Example'],
+    ['LAB A', 'Science', 'FY', 'C', 'B12', 'Example'],
+    ['Bus Route', 'Time', 'Days', 'Bus Stop'],
+    ['1', 'Example', 'FY', 'A', 'D04', 'Example'],
+  ]
+  const cells = rows.flatMap((row, i) =>
+    row.map((text, j) => ({
+      x: [20, 60, 290, 340, 390, 450][j],
+      y: 100 + i * 14,
+      text,
+    })),
+  )
+  const parsed = parse(cells.reverse())
+  assert.equal(parsed.rows.length, 3)
+  assert.deepEqual(parsed.rows[0], {
+    period: '4',
+    course: 'Art',
+    room: 'E04',
+    days: 'ABCD',
+    term: 'Q1',
+  })
+  assert.deepEqual(
+    parsed.rows.filter((r) => applies(r, 'C', 3)).map((r) => r.room),
+    ['D26A', 'B12'],
+  )
+  assert.deepEqual(
+    parsed.rows.filter((r) => applies(r, 'A', 1)).map((r) => r.room),
+    ['E04'],
+  )
+})
+
+test('unknown rooms, numbered doors, repeated classes and floor changes', () => {
+  assert.equal(resolve('n8'), 'N08')
+  assert.equal(resolve('D35'), 'D35')
+  assert.equal(resolve('D-26A'), 'D26A')
+  assert.deepEqual(directions('missing', 'D04'), [])
+  assert.deepEqual(directions('D67', 'D67'), ['Stay in D67.'])
+  assert.match(directions('D11', 'D67').join(' '), /stairs up/)
+  assert.match(directions('D67', 'D11').join(' '), /stairs down/)
+  assert.deepEqual(directions('D39', 'D41'), [
+    'Turn left for ~5 m.',
+    'D41 is on your left.',
+  ])
+})
+
+test('every mapped door has a route from the entrance', () => {
+  for (const room of rooms) {
+    const steps = directions('Main entrance', room)
+    assert.ok(steps.length, room)
+    assert.ok(steps.at(-1).includes(room))
+    assert.doesNotMatch(steps.join(' '), /undefined|NaN/)
+  }
+})
+
+test('PHHS rotation drops the correct periods and includes only applicable labs', () => {
+  const rows = Array.from({ length: 8 }, (_, i) => ({
+    period: String(i + 1),
+    term: 'FY',
+    days: 'ABCD',
+  }))
+  rows.push({ period: 'LAB A', term: 'FY', days: 'C' })
+  const plans = [...'ABCD'].map((day) => dayPlan(rows, day, 1))
+  assert.deepEqual(
+    plans.map((stops) =>
+      stops
+        .filter((s) => s.block)
+        .map((s) => s.period)
+        .join(''),
+    ),
+    ['123567', '234856', '341785', '412678'],
+  )
+  assert.deepEqual(
+    plans[2].slice(3, 5).map((s) => s.period),
+    ['LAB A', 'Lunch B'],
+  )
+})
+
+test('rotation table keeps wrapped courses and separates day columns', () => {
+  const cells = [
+    [250, 50, 'High School - Q2'],
+    ...[...'ABCD'].map((d, i) => [250 + 144 * i, 114, d]),
+    [39, 130, 'Block 1'],
+    [39, 140, '7:40AM'],
+    [186, 131, 'Art'],
+    [186, 140, 'Teacher'],
+    [186, 148, 'Room: D41 FY'],
+    [330, 131, 'World'],
+    [330, 140, 'History'],
+    [330, 148, 'Teacher'],
+    [330, 156, 'Room: D67 FY'],
+  ]
+  const { rows } = parseRotation(cells.map(([x, y, text]) => ({ x, y, text })))
+  assert.deepEqual(
+    rows.map((r) => [r.course, r.room, r.days, r.term, r.time]),
+    [
+      ['Art', 'D41', 'A', 'Q2', '7:40 AM'],
+      ['World History', 'D67', 'B', 'Q2', '7:40 AM'],
+    ],
+  )
+})
