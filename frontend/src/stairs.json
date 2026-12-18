@@ -1,0 +1,42 @@
+[
+  {
+    "name": "main",
+    "landing": [0, 11.51],
+    "center": [0, 6.1],
+    "heading": 90,
+    "segment": 0,
+    "orientation": "Face away from the main entrance."
+  },
+  {
+    "name": "west",
+    "landing": [-31.81, 39.06],
+    "center": [-37.1, 39.06],
+    "heading": 0,
+    "segment": 9,
+    "orientation": "Face the hall with the stairs behind you."
+  },
+  {
+    "name": "east",
+    "landing": [31.81, 39.06],
+    "center": [37.1, 39.06],
+    "heading": 180,
+    "segment": 3,
+    "orientation": "Face the hall with the stairs behind you."
+  },
+  {
+    "name": "N-wing",
+    "landing": [-0.336, 107.32],
+    "center": [-5.55, 107.32],
+    "heading": 0,
+    "segment": 13,
+    "orientation": "Face across the N-wing hall with the stairs behind you."
+  },
+  {
+    "name": "media center",
+    "landing": [-8.5, 35.6],
+    "center": [-8.5, 39.15],
+    "heading": -90,
+    "segment": -1,
+    "orientation": "Face the front hall with the media stairs behind you."
+  }
+]

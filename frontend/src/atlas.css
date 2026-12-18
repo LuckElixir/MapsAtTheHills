@@ -1,0 +1,492 @@
+.guide .sheet,
+.guide .tools {
+  width: min(100%, 1190px);
+}
+.guide .sheet {
+  padding: clamp(16px, 3vw, 40px);
+}
+.mapHeading,
+.legend,
+.tripButtons,
+.floorTitle,
+.dialogBar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.mapHeading {
+  font:
+    bold 21px 'Manrope Variable',
+    sans-serif;
+  letter-spacing: -0.03em;
+  margin: 22px 0 14px;
+}
+.mapHeading svg {
+  color: #185ee5;
+}
+.mapHeading span {
+  font:
+    500 14px 'DM Sans Variable',
+    sans-serif;
+  letter-spacing: 0;
+  color: #49607c;
+  margin-left: auto;
+}
+.tripButtons {
+  margin-bottom: 15px;
+  gap: 7px;
+}
+.tripButtons button,
+.dialogBar button {
+  border: 1px solid #ccdaea;
+  background: white;
+  border-radius: 9px;
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.tripButtons button[aria-pressed='true'] {
+  color: white;
+  background: #195be1;
+  border-color: #195be1;
+}
+.levels {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+}
+.level,
+.turns .picture,
+.largeMap .plan,
+.turnDialog > svg {
+  background-color: #eff5fa;
+  background-image: radial-gradient(#c9daec 0.65px, transparent 0.8px);
+  background-size: 13px 13px;
+}
+.level {
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #d6e4ef;
+  display: flex;
+  flex-direction: column;
+}
+.floorTitle {
+  color: #39516d;
+  font-size: 14px;
+  font-weight: 750;
+  justify-content: space-between;
+  padding: 12px 16px 0;
+}
+.floorTitle button {
+  padding: 7px;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px #19365525;
+}
+.plan {
+  display: block;
+  width: 100%;
+  margin: auto;
+  max-height: 56vh;
+}
+.level .plan {
+  height: clamp(285px, 34vw, 445px);
+}
+.legend {
+  justify-content: center;
+  gap: 20px;
+  margin: 14px auto 22px;
+  color: #34516e;
+  font-size: 14px;
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend span:before {
+  content: '';
+  display: block;
+  border-radius: 50%;
+  background: #102b50;
+  width: 11px;
+  height: 11px;
+}
+.legend span:first-child:before {
+  background: #1259e7;
+  width: 25px;
+  height: 5px;
+  border-radius: 4px;
+}
+.legend span:nth-child(2):before {
+  background: #7443bf;
+  border-radius: 3px;
+}
+.printOverview {
+  display: none;
+}
+.guide article .period {
+  border-radius: 50%;
+  background: #102b50;
+  color: white;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 8px 0;
+}
+.textDirections {
+  display: none;
+}
+.turns {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0;
+  margin: 16px 0;
+}
+.turns button {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #d5e1ef;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+}
+.turns button:hover {
+  box-shadow: 0 4px 18px #325d9122;
+  border-color: #86adf5;
+}
+.turns .picture {
+  width: 100%;
+  position: relative;
+}
+.turns .picture svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.picture > span {
+  display: block;
+  padding: 4px 12px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #354578;
+  background: #edf2ff;
+}
+.instruction {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.4;
+  width: 100%;
+}
+.instruction strong {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  background: #e6efff;
+  color: #0d50c6;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 13px;
+}
+dialog {
+  border: 0;
+  color: inherit;
+  border-radius: 20px;
+  width: min(96vw, 1200px);
+  padding: 18px;
+  max-height: 95dvh;
+}
+dialog::backdrop {
+  background: #0f254ac2;
+}
+.dialogBar {
+  margin-bottom: 14px;
+}
+.dialogBar button:last-child {
+  margin-left: auto;
+}
+.largeMap .plan {
+  max-height: 70vh;
+  border-radius: 10px;
+}
+.turnDialog {
+  width: min(95vw, 690px);
+}
+.turnDialog > svg {
+  width: 100%;
+  border-radius: 12px;
+}
+.turnDialog h2 {
+  padding: 14px 4px;
+}
+@media screen and (max-width: 980px) {
+  .turns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .guide .tools {
+    flex-wrap: wrap;
+  }
+}
+@media screen and (max-width: 760px) {
+  .levels {
+    grid-template-columns: 1fr;
+  }
+  .level .plan {
+    height: auto;
+    max-height: 380px;
+  }
+  .turns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .instruction {
+    font-size: 14px;
+    gap: 5px;
+    padding: 8px;
+  }
+  .mapHeading span {
+    margin-left: 0;
+  }
+  .guide article {
+    display: block;
+  }
+  .guide article .period {
+    float: left;
+    margin: 0 10px 4px 0;
+    text-align: center;
+  }
+  .guide article h2 {
+    font-size: 18px;
+  }
+  .legend {
+    gap: 10px;
+  }
+  .dialogBar {
+    gap: 5px;
+    font-size: 14px;
+  }
+  .dialogBar button {
+    padding: 7px;
+  }
+  .largeMap .plan {
+    width: 155%;
+    max-height: none;
+  }
+  .guide .tools {
+    justify-content: space-between;
+  }
+}
+@media print {
+  .guide .sheet {
+    padding: 0;
+  }
+  .tripButtons,
+  .printOverview + svg,
+  .mapHeading span,
+  .compact .atlas,
+  dialog,
+  .level:has(.printOverview) > .plan {
+    display: none !important;
+  }
+  .level .printOverview {
+    display: block;
+  }
+  .mapHeading {
+    font-size: 12pt;
+    margin: 2mm 0;
+  }
+  .atlas {
+    break-inside: avoid;
+  }
+  .level .plan {
+    height: 78mm;
+    max-height: none;
+  }
+  .floorTitle {
+    font-size: 10pt;
+    padding: 1mm 0;
+    justify-content: center;
+  }
+  .legend {
+    margin: 1mm auto;
+    font-size: 9pt;
+  }
+  .guide article {
+    display: block;
+    break-inside: avoid;
+  }
+  .guide article .period {
+    display: none;
+  }
+  .sheet article .stopNumber {
+    display: inline;
+    margin: 0;
+  }
+  .turns li button,
+  .instruction,
+  .picture > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .mapHeading,
+  .legend span {
+    white-space: nowrap;
+  }
+
+  .sheet article h2,
+  .sheet article .leg,
+  .sheet article p {
+    break-after: avoid;
+  }
+  .turns {
+    display: block;
+    margin: 1mm 0;
+    font-size: 0;
+  }
+  .turns li {
+    display: inline-block;
+    width: 20%;
+    margin: 0;
+    vertical-align: top;
+    break-inside: avoid;
+    padding: 1mm;
+  }
+  .turns li:before {
+    content: none;
+  }
+  .turns li button {
+    display: block !important;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    height: auto;
+  }
+  .turns .picture {
+    display: block;
+    border: 1px solid #c5d2dd;
+    border-radius: 2mm;
+    overflow: hidden;
+  }
+  .picture > span {
+    font-size: 6.5pt;
+    letter-spacing: 0;
+    text-transform: none;
+    padding: 0 0.6mm;
+    box-shadow: none;
+    text-shadow: 0 0 2px white;
+  }
+  .instruction {
+    display: block;
+    font-size: 8.5pt;
+    line-height: 1.16;
+    padding: 0.8mm 0;
+  }
+  .instruction strong {
+    display: inline;
+    font-size: 8.5pt;
+  }
+  .instruction strong:after {
+    content: '. ';
+  }
+  .compact article {
+    break-inside: avoid;
+  }
+  .compact .turns {
+    display: none;
+  }
+  .compact .textDirections {
+    display: block;
+    font-size: 9.5pt;
+    line-height: 1.36;
+  }
+}
+.mapWindow {
+  overflow: auto;
+  max-height: 65dvh;
+}
+.largeMap .mapWindow .plan {
+  height: 100%;
+  width: 100%;
+  max-height: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .movingRoute {
+    animation: flow 1.3s linear infinite;
+  }
+  @keyframes flow {
+    to {
+      stroke-dashoffset: -6;
+    }
+  }
+}
+@media print {
+  .legend span:before {
+    print-color-adjust: exact;
+  }
+  .turns li {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+.guide[data-media='false'] .mediaStair {
+  display: none;
+}
+.routeSettings {
+  width: min(100%, 1190px);
+  margin: 14px auto 0;
+  background: white;
+  border-radius: 14px;
+  padding: 18px 24px;
+}
+.routeSettings label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.routeSettings input {
+  appearance: none;
+  width: 44px;
+  height: 24px;
+  padding: 3px;
+  border: 0;
+  border-radius: 18px;
+  background: #657991;
+  cursor: pointer;
+  margin: 0;
+}
+.routeSettings input:before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+}
+.routeSettings input:checked {
+  background: var(--blue);
+}
+.routeSettings input:checked:before {
+  transform: translateX(20px);
+}
+.routeSettings p {
+  font-size: 14px;
+  margin: 6px 0 0 56px;
+}
+@media print {
+  .routeSettings {
+    display: none;
+  }
+}
