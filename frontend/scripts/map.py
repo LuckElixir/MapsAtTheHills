@@ -2,6 +2,7 @@
 import json
 import sys
 from math import dist
+from pathlib import Path
 
 campus = json.load(open(sys.argv[1]))
 # Hall centerlines traced in the kit's XY coordinates, with junctions shared.
@@ -42,10 +43,10 @@ ground_labels = {
 upper_labels = {
  0:'D79:-.39 D77:-.65 D75:-.96',
  1:'D74:-.3 D73:-.59 D72:.52',2:'D70:-.23 D69:-.73 D71:.12 D67:.82',
- 3:'D68:-.24 D66:-.78 D65:.55',4:'D64:-.24 D63:-.8 D62:.53',
+ 3:'D68:-.24 D66:-.78 D65:.74',4:'D64:-.24 D63:-.8 D62:.53',
  5:'D61:-.22 D59:-.67 D60:.52',6:'D58:-.32 D57:-.82',
- 7:'D55:-.14 D53:-.83',8:'D52:-.1 D50:-.48 D49:-.84 D51:.71',
- 9:'D48:-.19 D46:-.85 D47:.65',10:'D44:-.35 D43:-.85 D45:.39',
+ 7:'D55:-.14 D53:-.54 D52:-.87',8:'D50:-.48 D49:-.84 D51:.26',
+ 9:'D48:-.19 D46:-.85 D47:.92',10:'D44:-.35 D43:-.85 D45:.39',
  11:'D41:-.08 D39:-.39 D37:-.64 D38:.56',
  13:'N09:.51 N10:.67 N11:.83 N12:-.92 N13:-.54',
 }
@@ -64,10 +65,10 @@ upper_centers = {
  'D37':(-6.3,5.5),'D38':(-9.5,17),'D39':(-10.4,5.5),'D41':(-15.8,5.5),
  'D43':(-21.7,10),'D44':(-26,17),'D45':(-14,21),'D46':(-32,28),
  'D47':(-18,29),'D48':(-36,35),'D49':(-36,44),'D50':(-31,51.7),
- 'D51':(-18,43),'D52':(-28,56.4),'D53':(-25,61),'D55':(-22,67),
+ 'D51':(-18,43),'D52':(-28.7,56.75),'D53':(-26.4,61),'D55':(-23.1,67),
  'D57':(-14,72.5),'D58':(-6,72.5),'D59':(5.5,72.5),'D60':(8,60),
- 'D61':(14,72.5),'D62':(14,58),'D63':(22,67),'D64':(27,59),
- 'D65':(21,47),'D66':(31,52),'D67':(22,35.5),'D68':(36,44),
+ 'D61':(14,72.5),'D62':(14,58),'D63':(23.1,67),'D64':(27,59),
+ 'D65':(19.6,46),'D66':(31,52),'D67':(22,35.5),'D68':(36,44),
  'D69':(36,35),'D70':(32,28),'D71':(18,29),'D72':(14,21),
  'D73':(26,17),'D74':(22,10),'D75':(15.8,5.5),'D77':(10.3,5.5),'D79':(6.3,5.5)
 }
@@ -80,12 +81,11 @@ for code,x,y in [(1,-6,88),(2,-6,95),(3,-6,102),(5,5.6,108),(6,5.6,102),
 # some large shops into multiple spaces. Use the door nearest the main hall.
 shop_ids = {'E01':'E01','E03':'E02','E06':'E03','E05':'E04',
             'E08':'E05','E07':'E06','E10':'E07'}
-def display_id(code):
-    # The auditorium model's A04 is east of the stage. The PNG puts band
-    # on the west, where the hall mesh stops before the door. Do not route
-    # to the opposite side of the auditorium or guess a way through it.
-    if code == 'A04': return None
-    return shop_ids.get(code) if code.startswith('E') else code
+# The kit uses invented object IDs around the gym, cafeteria and auditorium.
+# Do not publish a numbered room unless there is a corresponding map label.
+# The school map puts A01 above the auditorium, in the kit's A07 footprint.
+numbered = {**shop_ids, 'A07':'A01'}
+landmarks = {'Gymnasium','Cafeteria','Auditorium','Media center'}
 
 def centroid(ring):
     pairs=list(zip(ring,ring[1:]))
@@ -93,6 +93,8 @@ def centroid(ring):
     return tuple(round(sum((p[i]+q[i])*w for (p,q),w in zip(pairs,cross))/
                        (3*sum(cross)),2) for i in range(2))
 
+# Check against the revised classroom boundaries, including the new partitions.
+floors=json.loads((Path(__file__).resolve().parents[1]/'src/floors.json').read_text())
 data=[]
 for floor in campus['floors']:
     segments = [(a,b) for line in common+(ground if floor['level']==1 else []) for a,b in zip(line,line[1:])]
@@ -103,10 +105,13 @@ for floor in campus['floors']:
         assert clear(a,b), (a,b)
     doors={}
     for x,y,_,_,label,room,_ in floor['doors']:
-        if label in ['Stair','Backstage'] or room.startswith(('D','B','H','M')): continue
-        if label == 'Media center' and x != 0: continue
-        if room and not display_id(room): continue
-        name = display_id(room) or ('Mezzanine' if floor['level']==2 else label)
+        if room:
+            if room not in numbered: continue
+            name=numbered[room]
+        else:
+            if label not in landmarks: continue
+            if label == 'Media center' and x != 0: continue
+            name = 'Mezzanine' if floor['level']==2 else label
         door = (round(x,3),round(y,3))
         options=[]
         for i,(a,b) in enumerate(segments):
@@ -130,15 +135,28 @@ for floor in campus['floors']:
             doors[name]=[[i,p,door]]
     centers = dict(ground_centers if floor['level']==1 else upper_centers)
     for room in floor['rooms']:
-        name=display_id(room['id'])
+        name=numbered.get(room['id'])
         if name in doors and len(name)<=4 and name not in centers:
             ring=room['shape']['coordinates'][0]
             pos=centroid(ring)
             centers[name]=pos if inside(pos,ring) else room['center']
+    footprints=[]
+    for path in floors[len(data)]['rooms'].split('Z'):
+        if not path: continue
+        vertices=[(float(x),-float(y)) for x,y in (p.split(',') for p in path[1:].split())]
+        footprints.append(vertices+vertices[:1])
+    room_indices={}
     for code,center in centers.items():
         assert code in doors
         _,p,d=doors[code][0]
         assert sum((x-y)*(z-y) for x,y,z in zip(center,p,d))>0,code
-        assert any(inside(center,r['shape']['coordinates'][0]) for r in floor['rooms']),code
-    data.append(dict(segments=segments,doors=doors,centers=centers))
+        matches=[i for i,ring in enumerate(footprints) if inside(center,ring)]
+        assert len(matches)==1, (code,matches)
+        index=matches[0]
+        assert index not in room_indices.values(),code
+        room_indices[code]=index
+        # A door facing the right way can still point into the next room.
+        for depth in [max(2.55,dist(p,d)+.35),4]:
+            assert inside(point(p,d,depth/dist(p,d)),footprints[index]),(code,depth)
+    data.append(dict(segments=segments,doors=doors,centers=centers,roomIndices=room_indices))
 json.dump(data,sys.stdout,separators=(',',':'))

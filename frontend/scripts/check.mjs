@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { parse, applies, dayPlan, parseRotation } from '../src/schedule.ts'
-import { directions, rooms, resolve } from '../src/routes.ts'
+import { directions, rooms, resolve, doorway, location } from '../src/routes.ts'
 
 test('PHHS table parsing stops before the bus section and excludes teacher fields', () => {
   const rows = [
@@ -137,7 +137,7 @@ test('labels are inside rooms on the correct side of their hall', async () => {
   const { default: floors } = await import('../src/floors.json', {
     with: { type: 'json' },
   })
-  campus.forEach(({ doors, centers }, level) => {
+  campus.forEach(({ doors, centers, roomIndices }, level) => {
     const rings = floors[level].rooms
       .split('Z')
       .filter(Boolean)
@@ -160,7 +160,14 @@ test('labels are inside rooms on the correct side of their hall', async () => {
     for (const [room, entries] of Object.entries(doors)) {
       if (!/^[A-Z]\d/.test(room)) continue
       const pos = centers[room]
-      assert.ok(pos && rings.some((r) => contains(pos, r)), room)
+      const footprint = rings[roomIndices[room]]
+      assert.ok(pos && footprint && contains(pos, footprint), room)
+      for (const [, hall, outside] of entries) {
+        assert.ok(
+          contains(doorway(hall, outside), footprint),
+          room + ' pin crosses a wall',
+        )
+      }
       const [, [x, y], [u, v]] = entries[0]
       assert.ok((pos[0] - x) * (u - x) + (pos[1] - y) * (v - y) > 0, room)
     }
@@ -259,4 +266,41 @@ test('turn images frame both the approach and the destination in either mode', a
           assert.ok(Math.abs(py - y / 2 - offsetY) + 2 * scale < width / 3.28)
         }
       }
+})
+
+test('kit IDs never appear as rooms or waypoints around the gym and cafeteria', () => {
+  for (const code of ['G01', 'G-04', 'C10', 'C14', 'G16', 'A07']) {
+    assert.equal(location(code), undefined)
+  }
+  for (const code of ['GYM4', 'Gym 4', 'GYM-4', 'gym'])
+    assert.equal(location(code), 'Gymnasium')
+  assert.equal(location('A01'), 'A01')
+  assert.doesNotMatch(rooms.join(' '), /\b[GC]\d/)
+  for (const venue of ['Gymnasium', 'Cafeteria', 'Auditorium']) {
+    assert.ok(rooms.includes(venue))
+    for (const room of rooms) {
+      for (const [a, b] of [
+        [venue, room],
+        [room, venue],
+      ]) {
+        const route = directions(a, b)
+        assert.ok(route.length)
+        assert.doesNotMatch(route.join(' '), /\b[GC]\d/)
+      }
+    }
+  }
+  assert.match(directions('Gymnasium', 'D48')[0], /cafeteria/)
+  assert.match(directions('Cafeteria', 'D48')[0], /D-wing/)
+  assert.match(directions('Cafeteria', 'Auditorium')[0], /auditorium/)
+})
+test('repeated gym sections keep the pin at the shared entrance', async () => {
+  const { trace, stopPins } = await import('../src/routes.ts')
+  const trips = ['GYM4', 'GYM4'].map((room, i) => ({
+    room,
+    steps: trace(i ? 'Gymnasium' : 'Main entrance', location(room)),
+  }))
+  const pins = stopPins(trips, 0)
+  assert.equal(pins.length, 1)
+  assert.equal(pins[0].label, 'Gymnasium')
+  assert.deepEqual(pins[0].ids, [1, 2])
 })

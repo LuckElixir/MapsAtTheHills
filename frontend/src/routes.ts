@@ -74,6 +74,20 @@ export function resolve(input: string) {
     .replace(/^([A-Z])(\d)$/, '$10$2')
   return rooms.find((r) => r.toUpperCase() === code)
 }
+// GYM4 is a section assignment. It does not identify a separate door.
+export function location(room: string) {
+  return /^GYM[ -]?\d*$/i.test(room.trim()) ? 'Gymnasium' : resolve(room)
+}
+
+// Use one point just inside the doorway in all three drawings. The kit
+// encodes both wall positions and 1 m direction vectors as "outside".
+export function doorway(hall: XY, outside: XY) {
+  const len = distance(hall, outside)
+  if (!len || len > 4) return outside
+  const depth = Math.max(2.55, len + 0.35)
+  return hall.map((v, k) => v + ((outside[k] - v) * depth) / len)
+}
+
 function shortest(start: Node, end: Node, allowMedia: boolean) {
   const prev = new Map<Node, Node>()
   const costs = new Map([[start, 0]])
@@ -111,6 +125,7 @@ function turn(from: number, to: number) {
   )
 }
 export type Step = {
+  room?: string
   text: string
   floor: number
   a: XY
@@ -133,8 +148,9 @@ export function trace(from: string, to: string, allowMedia = false): Step[] {
       {
         text: 'Stay in ' + to + '.',
         kind: 'stay',
-        a: outside,
-        b: outside,
+        room: to,
+        a: doorway(node.xy, outside),
+        b: doorway(node.xy, outside),
         heading: 0,
         floor: node.floor,
       },
@@ -188,6 +204,7 @@ export function trace(from: string, to: string, allowMedia = false): Step[] {
       },
       {
         kind: 'arrive',
+        room: to,
         floor: end.node.floor,
         a: b,
         b: end.outside,
@@ -199,7 +216,15 @@ export function trace(from: string, to: string, allowMedia = false): Step[] {
   const steps: Step[] = []
   let heading = angle(start.outside, start.node.xy)
   function add(kind: Step['kind'], floor: number, a: XY, b: XY, text: string) {
-    steps.push({ kind, floor, a, b, text, heading })
+    steps.push({
+      kind,
+      floor,
+      a,
+      b,
+      text,
+      heading,
+      room: kind === 'exit' ? from : kind === 'arrive' ? to : undefined,
+    })
   }
   add(
     'exit',
@@ -210,16 +235,15 @@ export function trace(from: string, to: string, allowMedia = false): Step[] {
       ? 'Walk in to the first hallway.'
       : 'Exit ' + from + ' into the hall.',
   )
-  if (starts.length > 1) {
-    const near = [...doors]
-      .filter(([code]) => code !== from && code !== entrance)
-      .flatMap(([code, locations]) =>
-        locations
-          .filter((d) => d.node.floor === start.node.floor)
-          .map((d) => ({ code, dist: distance(start.outside, d.outside) })),
-      )
-      .sort((a, b) => a.dist - b.dist)[0]
-    steps[0].text = 'Use the exit near ' + near.code + '.'
+  // Identify large-room exits by the hall they serve, not the nearest
+  // model object (which may be an unnumbered closet or the wrong exit).
+  if (from === 'Gymnasium') {
+    steps[0].text = 'Leave the gym through the doors facing the cafeteria.'
+  } else if (from === 'Cafeteria') {
+    const side = start.outside[0] < -56.6 ? 'auditorium' : 'D-wing'
+    steps[0].text = 'Leave the cafeteria on the ' + side + ' side.'
+  } else if (from === 'Auditorium') {
+    steps[0].text = 'Use the auditorium exit closest to the cafeteria.'
   }
   for (let i = 0; i < path.length - 1;) {
     const a = path[i],
@@ -303,12 +327,15 @@ export function stopPins(
   trips.forEach(({ steps, room }, i) => {
     const end = steps.at(-1)
     if (!end || end.floor !== level) return
-    const len = distance(end.a, end.b)
-    const p =
-      end.kind === 'arrive' && len > 0 && len < 2.4
-        ? end.a.map((v, k) => v + ((end.b[k] - v) * 2.4) / len)
-        : end.b
-    const label = resolve(room) ?? room
+    const p = end.kind === 'arrive' ? doorway(end.a, end.b) : end.b
+    const label = end.room ?? location(room) ?? room
+    const previous = pins.find(
+      (pin) => pin.label === label && pin.ids.includes(i),
+    )
+    if (end.kind === 'stay' && previous) {
+      previous.ids.push(i + 1)
+      return
+    }
     const known = pins.find(
       (pin) => pin.label === label && distance(pin.p, p) < 2,
     )

@@ -8,7 +8,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
-import { turnFrame, stopPins, type Step } from './routes'
+import { turnFrame, stopPins, doorway, type Step } from './routes'
 import floors from './floors.json'
 import stairData from './stairs.json'
 import campus from './campus.json'
@@ -35,7 +35,7 @@ const colors: Record<string, string> = {
   Gymnasium: '#beebd8',
 }
 const landmarks: [string, number, XY][] = [
-  ['Gym', 0, [-56.5, 93]],
+  ['Gymnasium', 0, [-56.5, 93]],
   ['Cafeteria', 0, [-56, 46]],
   ['Auditorium', 0, [-98, 38]],
   ['Media center', 0, [0, 46]],
@@ -47,17 +47,35 @@ const labels = campus.map((f) =>
   Object.entries(f.centers).map(([code, pos]) => ({ code, pos })),
 )
 
+const outlines = campus.map((f, level) => {
+  const paths = floors[level].rooms.split('Z')
+  return new Map(
+    Object.entries(f.roomIndices).map(([room, index]) => [
+      room,
+      paths[index] + 'Z',
+    ]),
+  )
+})
+
 // The mesh paths are in Blender metres with SVG's vertical axis reversed.
 function Base({
   level,
   rotation = 0,
   detail = false,
+  focus,
+  pins = [],
 }: {
   level: number
   rotation?: number
   detail?: boolean
+  focus?: string
+  pins?: { label: string }[]
 }) {
   const f = floors[level]
+  const highlight =
+    focus &&
+    (outlines[level].get(focus) ??
+      Object.entries(f).find(([k]) => k === focus)?.[1])
   return (
     <g strokeLinejoin="round">
       <path d={f.base} fill="#a3b7cc" transform="translate(-.44 1.35)" />
@@ -87,6 +105,15 @@ function Base({
               strokeWidth=".32"
             />
           ),
+      )}
+      {highlight && (
+        <path
+          d={highlight}
+          fill="#9bf1ca"
+          stroke={mint}
+          fillRule="evenodd"
+          strokeWidth=".38"
+        />
       )}
       {stairData.map(({ name, center, heading }) => (
         <g
@@ -122,7 +149,8 @@ function Base({
       >
         {landmarks.map(
           ([label, l, p]) =>
-            l === level && (
+            l === level &&
+            !pins.some((pin) => pin.label === label) && (
               <text
                 key={label}
                 transform={at(p) + ` rotate(${-rotation})`}
@@ -132,18 +160,23 @@ function Base({
               </text>
             ),
         )}
-        {labels[level].map(({ code, pos }) => (
-          <text
-            key={code}
-            transform={at(pos) + ` rotate(${-rotation})`}
-            fontSize={detail ? 1.48 : 1.56}
-            stroke="#edf4fa"
-            strokeWidth=".28"
-            paintOrder="stroke"
-          >
-            {code}
-          </text>
-        ))}
+        {labels[level].map(
+          ({ code, pos }) =>
+            !pins.some((pin) => pin.label === code) && (
+              <text
+                key={code}
+                fill={focus === code ? '#003f2b' : undefined}
+                fontWeight={focus === code ? 900 : undefined}
+                transform={at(pos) + ` rotate(${-rotation})`}
+                fontSize={detail ? 1.48 : 1.56}
+                stroke="#edf4fa"
+                strokeWidth=".28"
+                paintOrder="stroke"
+              >
+                {code}
+              </text>
+            ),
+        )}
       </g>
     </g>
   )
@@ -248,7 +281,11 @@ function Overview({
       viewBox={level ? '-50 -120 100 130' : '-129 -131 219 144'}
       className="plan"
     >
-      <Base level={level} />
+      <Base
+        level={level}
+        pins={pins}
+        focus={trips[selected]?.steps.at(-1)?.room}
+      />
       {steps.map(({ a, b }, i) => (
         <line
           key={i}
@@ -503,10 +540,10 @@ function Turn({ s, pov }: { s: Step; pov: boolean }) {
   const scale = width / 36
   const tail = advance(origin, h, -5 * scale)
   const tip = walking ? b : orient ? end : kind === 'exit' ? a : origin
-  const target = arrived ? advance(origin, heading(a, b), 4 * scale) : tip
+  const target = arrived ? doorway(a, b) : tip
   const pts =
     kind === 'exit'
-      ? [dist(a, b) < 4 ? advance(b, h, -4) : a, b]
+      ? [doorway(b, a), b]
       : kind === 'stay'
         ? [a]
         : orient
@@ -525,7 +562,7 @@ function Turn({ s, pov }: { s: Step; pov: boolean }) {
       aria-hidden="true"
     >
       <g transform={`rotate(${rotation} ${center[0]} ${-center[1]})`}>
-        <Base level={floor} detail rotation={rotation} />
+        <Base level={floor} detail rotation={rotation} focus={s.room} />
         <g fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d={path} stroke="white" strokeWidth={scale * 2.4} />
           <path d={path} stroke={blue} strokeWidth={scale * 1.45} />
@@ -542,19 +579,13 @@ function Turn({ s, pov }: { s: Step; pov: boolean }) {
           />
         )}
         {arrived || kind === 'stay' ? (
-          <g
-            transform={
-              at(target) + ` rotate(${-rotation})` + ' scale(' + scale + ')'
-            }
-          >
-            <path
-              d="M0 0S-2.6-2.5-2.6-4a2.6 2.6 0 1 1 5.2 0C2.6-2.5 0 0 0 0"
-              fill={mint}
-              stroke="white"
-              strokeWidth=".35"
-            />
-            <circle cy="-4" r=".9" fill="white" />
-          </g>
+          <circle
+            transform={at(target)}
+            r={1.1 * scale}
+            fill={mint}
+            stroke="white"
+            strokeWidth={0.46 * scale}
+          />
         ) : (
           !stairs && (
             <path
@@ -594,7 +625,10 @@ export function Turns({ steps, pov }: { steps: Step[]; pov: boolean }) {
             >
               <span className="picture">
                 <Turn s={s} pov={pov} />
-                <span>{name(s.floor)}</span>
+                <span>
+                  {name(s.floor)}
+                  {s.room && ' · ' + s.room}
+                </span>
               </span>
               <span className="instruction">
                 <strong>{i + 1}</strong>

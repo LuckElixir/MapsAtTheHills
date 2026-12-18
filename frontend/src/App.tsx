@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { dayPlan, type Stop } from './schedule'
 import { Atlas, Turns } from './Atlas'
-import { trace, resolve, rooms } from './routes'
+import { trace, resolve, rooms, location } from './routes'
 import './App.css'
 import Flight from './Flight'
 
@@ -36,10 +36,6 @@ const sample: Stop[] = [
   const [course, room] = pair.split(',')
   return { course, room, period: String(i + 1), term: 'FY', days: 'ABCD' }
 })
-// A numbered gym assignment can only be routed to the shared gym doors.
-function location(room: string) {
-  return /^GYM\s*\d*$/i.test(room.trim()) ? 'Gymnasium' : resolve(room)
-}
 const blank: Stop = {
   period: '1',
   room: '',
