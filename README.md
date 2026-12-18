@@ -1,6 +1,8 @@
 
 # Mysomap
 
+<img width="1154" height="642" alt="image" src="https://github.com/user-attachments/assets/4c422ae2-a1de-4ddc-9e20-5b6b1d581448" />
+
 **Your schedule. Your route. Your independence.**
 
 Mysomap turns a student's school schedule into a personalized, illustrated indoor navigation guide. Made for Parsippany Hills High School (PHHS), it helps students find their next classroom confidently—even when phones are not allowed. Students can use the guide on screen or print it and navigate without a phone, mobile data, or an internet connection.
