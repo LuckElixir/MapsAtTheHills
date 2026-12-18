@@ -8,7 +8,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
-import { stopPins, type Step } from './routes'
+import { turnFrame, stopPins, type Step } from './routes'
 import floors from './floors.json'
 import stairData from './stairs.json'
 import campus from './campus.json'
@@ -48,7 +48,15 @@ const labels = campus.map((f) =>
 )
 
 // The mesh paths are in Blender metres with SVG's vertical axis reversed.
-function Base({ level, detail = false }: { level: number; detail?: boolean }) {
+function Base({
+  level,
+  rotation = 0,
+  detail = false,
+}: {
+  level: number
+  rotation?: number
+  detail?: boolean
+}) {
   const f = floors[level]
   return (
     <g strokeLinejoin="round">
@@ -115,7 +123,11 @@ function Base({ level, detail = false }: { level: number; detail?: boolean }) {
         {landmarks.map(
           ([label, l, p]) =>
             l === level && (
-              <text key={label} transform={at(p)} fontSize={detail ? 2 : 2.65}>
+              <text
+                key={label}
+                transform={at(p) + ` rotate(${-rotation})`}
+                fontSize={detail ? 2 : 2.65}
+              >
                 {label}
               </text>
             ),
@@ -123,7 +135,7 @@ function Base({ level, detail = false }: { level: number; detail?: boolean }) {
         {labels[level].map(({ code, pos }) => (
           <text
             key={code}
-            transform={at(pos)}
+            transform={at(pos) + ` rotate(${-rotation})`}
             fontSize={detail ? 1.48 : 1.56}
             stroke="#edf4fa"
             strokeWidth=".28"
@@ -136,9 +148,17 @@ function Base({ level, detail = false }: { level: number; detail?: boolean }) {
     </g>
   )
 }
-function Stair({ p, size = 1 }: { p: XY; size?: number }) {
+function Stair({
+  p,
+  size = 1,
+  rotation = 0,
+}: {
+  p: XY
+  size?: number
+  rotation?: number
+}) {
   return (
-    <g transform={at(p) + ' scale(' + size + ')'}>
+    <g transform={at(p) + ` rotate(${-rotation})` + ' scale(' + size + ')'}>
       <rect
         x="-3"
         y="-3"
@@ -465,7 +485,7 @@ export function Atlas({ trips }: { trips: Trip[] }) {
   )
 }
 
-function Turn({ s }: { s: Step }) {
+function Turn({ s, pov }: { s: Step; pov: boolean }) {
   const { kind, a, b, floor, heading: h } = s
   const walking = kind === 'walk',
     arrived = kind === 'arrive',
@@ -479,11 +499,7 @@ function Turn({ s }: { s: Step }) {
       ? a
       : advance(origin, dir, orient ? 6 : 0)
   const center = [(origin[0] + end[0]) / 2, (origin[1] + end[1]) / 2]
-  const width = Math.max(
-    29,
-    Math.abs(origin[0] - end[0]) + 17,
-    (Math.abs(origin[1] - end[1]) + 13) * 1.64,
-  )
+  const { rotation, width, offsetX, offsetY } = turnFrame(s, pov)
   const scale = width / 36
   const tail = advance(origin, h, -5 * scale)
   const tip = walking ? b : orient ? end : kind === 'exit' ? a : origin
@@ -501,61 +517,67 @@ function Turn({ s }: { s: Step }) {
   return (
     <svg
       viewBox={[
-        center[0] - width / 2,
-        -center[1] - width / 3.28,
+        center[0] + offsetX - width / 2,
+        -center[1] + offsetY - width / 3.28,
         width,
         width / 1.64,
       ].join(' ')}
       aria-hidden="true"
     >
-      <Base level={floor} detail />
-      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <path d={path} stroke="white" strokeWidth={scale * 2.4} />
-        <path d={path} stroke={blue} strokeWidth={scale * 1.45} />
-      </g>
-      {stairs || orient ? (
-        <Stair p={origin} size={scale * 0.84} />
-      ) : (
-        <circle
-          transform={at(pts[0])}
-          r={scale * 1.2}
-          stroke="white"
-          strokeWidth={scale * 0.5}
-          fill={blue}
-        />
-      )}
-      {arrived || kind === 'stay' ? (
-        <g transform={at(target) + ' scale(' + scale + ')'}>
-          <path
-            d="M0 0S-2.6-2.5-2.6-4a2.6 2.6 0 1 1 5.2 0C2.6-2.5 0 0 0 0"
-            fill={mint}
-            stroke="white"
-            strokeWidth=".35"
-          />
-          <circle cy="-4" r=".9" fill="white" />
+      <g transform={`rotate(${rotation} ${center[0]} ${-center[1]})`}>
+        <Base level={floor} detail rotation={rotation} />
+        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path d={path} stroke="white" strokeWidth={scale * 2.4} />
+          <path d={path} stroke={blue} strokeWidth={scale * 1.45} />
         </g>
-      ) : (
-        !stairs && (
-          <path
-            d="M1.5 0L-2.1-1.9L-1.5 0L-2.1 1.9Z"
-            transform={
-              at(kind === 'exit' ? b : tip) +
-              ' rotate(' +
-              (-angle * 180) / Math.PI +
-              ') scale(' +
-              scale +
-              ')'
-            }
-            fill={blue}
+        {stairs || orient ? (
+          <Stair rotation={rotation} p={origin} size={scale * 0.84} />
+        ) : (
+          <circle
+            transform={at(pts[0])}
+            r={scale * 1.2}
             stroke="white"
-            strokeWidth=".25"
+            strokeWidth={scale * 0.5}
+            fill={blue}
           />
-        )
-      )}
+        )}
+        {arrived || kind === 'stay' ? (
+          <g
+            transform={
+              at(target) + ` rotate(${-rotation})` + ' scale(' + scale + ')'
+            }
+          >
+            <path
+              d="M0 0S-2.6-2.5-2.6-4a2.6 2.6 0 1 1 5.2 0C2.6-2.5 0 0 0 0"
+              fill={mint}
+              stroke="white"
+              strokeWidth=".35"
+            />
+            <circle cy="-4" r=".9" fill="white" />
+          </g>
+        ) : (
+          !stairs && (
+            <path
+              d="M1.5 0L-2.1-1.9L-1.5 0L-2.1 1.9Z"
+              transform={
+                at(kind === 'exit' ? b : tip) +
+                ' rotate(' +
+                (-angle * 180) / Math.PI +
+                ') scale(' +
+                scale +
+                ')'
+              }
+              fill={blue}
+              stroke="white"
+              strokeWidth=".25"
+            />
+          )
+        )}
+      </g>
     </svg>
   )
 }
-export function Turns({ steps }: { steps: Step[] }) {
+export function Turns({ steps, pov }: { steps: Step[]; pov: boolean }) {
   const [current, set] = useState(0)
   const modal = useRef<HTMLDialogElement>(null)
   const s = steps[current] ?? steps[0]
@@ -571,8 +593,8 @@ export function Turns({ steps }: { steps: Step[] }) {
               }}
             >
               <span className="picture">
-                <Turn s={s} />
-                <span>{s.floor ? 'Upper' : 'Ground'}</span>
+                <Turn s={s} pov={pov} />
+                <span>{name(s.floor)}</span>
               </span>
               <span className="instruction">
                 <strong>{i + 1}</strong>
@@ -616,7 +638,7 @@ export function Turns({ steps }: { steps: Step[] }) {
             <X />
           </button>
         </div>
-        <Turn s={s} />
+        <Turn key={current} s={s} pov={pov} />
         <h2>{s.text}</h2>
       </dialog>
     </>

@@ -168,15 +168,13 @@
   display: block;
 }
 .picture > span {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  background: white;
-  color: #38516a;
-  padding: 2px 6px;
-  font-size: 12px;
-  border-radius: 5px;
-  box-shadow: 0 1px 4px #143d661c;
+  display: block;
+  padding: 4px 12px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #354578;
+  background: #edf2ff;
 }
 .instruction {
   display: flex;
@@ -372,8 +370,6 @@ dialog::backdrop {
   }
   .picture > span {
     font-size: 6pt;
-    left: 0;
-    top: 0;
     padding: 0 1mm;
     box-shadow: none;
     text-shadow: 0 0 2px white;

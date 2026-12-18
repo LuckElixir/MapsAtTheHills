@@ -220,3 +220,43 @@ test('media access is opt-in, reversible and isolated between calls', async () =
     assert.deepEqual(trace(from, to), before)
   }
 })
+
+test('walking view keeps straight ahead up and turns on the correct side', async () => {
+  const { turnFrame } = await import('../src/routes.ts')
+  for (const heading of [0, Math.PI / 6, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    for (const turn of [0, Math.PI / 2, -Math.PI / 2]) {
+      const s = {
+        kind: 'walk',
+        heading,
+        a: [0, 0],
+        b: [10 * Math.cos(heading + turn), 10 * Math.sin(heading + turn)],
+      }
+      const { x, y } = turnFrame(s, true)
+      assert.ok(Math.abs(x + 10 * Math.sin(turn)) < 1e-6)
+      assert.ok(Math.abs(y + 10 * Math.cos(turn)) < 1e-6)
+      assert.equal(turnFrame(s, false).rotation, 0)
+    }
+  }
+})
+test('turn images frame both the approach and the destination in either mode', async () => {
+  const { turnFrame, trace } = await import('../src/routes.ts')
+  for (const room of rooms)
+    for (const s of trace('Main entrance', room))
+      for (const pov of [true, false]) {
+        const { rotation, width, x, y, offsetX, offsetY } = turnFrame(s, pov)
+        assert.ok(
+          [rotation, width, x, y, offsetX, offsetY].every(Number.isFinite),
+        )
+        if (s.kind !== 'walk') continue
+        const scale = width / 36,
+          angle = s.heading - (rotation * Math.PI) / 180
+        for (const [px, py] of [
+          [0, 0],
+          [x, y],
+          [-5 * scale * Math.cos(angle), 5 * scale * Math.sin(angle)],
+        ]) {
+          assert.ok(Math.abs(px - x / 2 - offsetX) + 2 * scale < width / 2)
+          assert.ok(Math.abs(py - y / 2 - offsetY) + 2 * scale < width / 3.28)
+        }
+      }
+})

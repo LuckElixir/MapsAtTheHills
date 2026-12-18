@@ -21,6 +21,7 @@ import { dayPlan, type Stop } from './schedule'
 import { Atlas, Turns } from './Atlas'
 import { trace, resolve, rooms } from './routes'
 import './App.css'
+import Flight from './Flight'
 
 const sample: Stop[] = [
   'English,D17',
@@ -109,75 +110,13 @@ function Uploader({ open }: { open: (rows: Stop[], skipped: number) => void }) {
         className={'drop ' + (drag ? 'drag' : '')}
         onClick={() => input.current?.click()}
       >
-        <svg
-          width="106"
-          height="90"
-          viewBox="0 0 106 90"
-          fill="none"
-          aria-hidden="true"
-        >
-          <circle cx="52" cy="45" r="43" fill="#e5efff" />
-          <path
-            d="M29 19L66 10l14 55-41 10z"
-            fill="#94bafd"
-            stroke="#6098fc"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M36 14h27l14 14v42H36z"
-            stroke="#2b68e8"
-            strokeWidth="2.6"
-            fill="white"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M63 15v14h13"
-            stroke="#2b68e8"
-            strokeWidth="2.6"
-            fill="#c2daff"
-          />
-          <path
-            d="M45 37h22M45 45h19M45 53h11"
-            stroke="#91b9ff"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-          <circle
-            cx="73"
-            cy="65"
-            r="17"
-            fill="#2563eb"
-            stroke="white"
-            strokeWidth="2"
-          />
-          <path
-            d="M73 73V57m-7 7 7-7 7 7"
-            stroke="white"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M12 28l6 4m-6 9H4m85-18 4-6m-1 15 8-2"
-            stroke="#538afa"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-        </svg>
-        <strong>
-          {busy
-            ? 'Reading schedule…'
-            : drag
-              ? 'Drop your PDF here'
-              : 'Upload your schedule'}
-        </strong>
-        <span>Drag and drop your PDF here</span>
         <span className="primary">
-          <Upload size={19} />
-          {busy ? 'Reading…' : 'Choose PDF'}
+          <Upload />
+          {busy ? 'Reading…' : drag ? 'Drop PDF here' : 'Upload schedule'}
         </span>
-        <small>PDF only · Up to 10 MB</small>
+        <span>
+          or drop a PDF here<small>Up to 10 MB</small>
+        </span>
       </button>
       {error ? (
         <p role="alert">{error}</p>
@@ -202,6 +141,7 @@ function Guide({
   demo: boolean
   back: () => void
 }) {
+  const [pov, setPov] = useState(true)
   const [allowMedia, setAllowMedia] = useState(false)
   const [settings, setSettings] = useState(false)
   const [compact, setCompact] = useState(false)
@@ -470,7 +410,7 @@ function Guide({
                             {from ?? (same ? previous : 'Main entrance')}{' '}
                             <ArrowRight size={15} /> {to ?? room}
                           </div>
-                          <Turns steps={steps} />
+                          <Turns steps={steps} pov={pov} />
                         </>
                       ) : (
                         <p>Room unmapped. Ask staff for directions.</p>
@@ -552,6 +492,19 @@ function Guide({
           <input
             role="switch"
             type="checkbox"
+            checked={pov}
+            onChange={(e) => setPov(e.target.checked)}
+          />
+          Walking POV
+        </label>
+        <p>
+          Each turn faces the way you’re walking, including in print. Switch off
+          to match the fixed school map.
+        </p>
+        <label>
+          <input
+            role="switch"
+            type="checkbox"
             checked={allowMedia}
             onChange={(e) => setAllowMedia(e.target.checked)}
           />
@@ -609,7 +562,7 @@ export default function App() {
       {guide ? (
         <Guide {...guide} back={back} />
       ) : (
-        <main>
+        <main className="landing">
           <section className="hero">
             <div className="wrap">
               <div className="intro">
@@ -618,21 +571,22 @@ export default function App() {
                   Parsippany Hills High School
                 </div>
                 <h1>
-                  Find your way
+                  Your day,
                   <br />
-                  around <em>the Hills.</em>
+                  <em>mapped.</em>
                 </h1>
                 <p>
                   Turn your class schedule into printable, turn‑by‑turn
                   directions. No phone needed.
                 </p>
+                <div className="action">
+                  <Uploader open={open} />
+                  <button className="manual" onClick={() => open([])}>
+                    Enter classes manually <ArrowRight size={16} />
+                  </button>
+                </div>
               </div>
-              <div className="action">
-                <Uploader open={open} />
-                <button className="manual" onClick={() => open([])}>
-                  Enter classes manually <ArrowRight size={16} />
-                </button>
-              </div>
+              <Flight />
             </div>
           </section>
           <section id="how">

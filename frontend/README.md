@@ -2,6 +2,8 @@
 
 A client-side guide for Parsippany Hills High School. Choose a text-based PHHS schedule PDF (up to 10 MB and 10 pages), enter a schedule manually, or explore the fictional sample. Select a day and quarter, check the period order, then print the guide or choose Save as PDF. Select Print all days to get A–D together for the quarter. No account or backend is required.
 
+Walking POV is on by default for turn images. The approach points up, labels stay upright, and the full overview stays fixed. Switch it off in Settings for fixed orientation on every turn, including enlarged images and printed guides. The home page traces a sample upper-floor route using the same floor geometry and routing engine. Motion follows the device’s reduced-motion preference.
+
 ## Development
 
 Use Node 24 and npm in `frontend`.

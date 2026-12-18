@@ -317,3 +317,31 @@ export function stopPins(
   })
   return pins
 }
+
+// Convert the incoming mathematical heading to a clockwise SVG rotation.
+// In walking view the approach always runs from the bottom toward the top.
+export function turnFrame(s: Step, pov: boolean) {
+  const angle = pov && s.kind !== 'stay' ? s.heading - Math.PI / 2 : 0
+  const dx = s.b[0] - s.a[0],
+    dy = s.b[1] - s.a[1]
+  const x = dx * Math.cos(angle) + dy * Math.sin(angle)
+  const y = dx * Math.sin(angle) - dy * Math.cos(angle)
+  // Reserve room for the approach line and arrowhead on both axes.
+  const width =
+    s.kind === 'walk' || s.kind === 'exit'
+      ? Math.max(31, Math.abs(x) * 1.5 + 6, Math.abs(y) * 2.85 + 6)
+      : 31
+  const tail = s.kind === 'walk' ? (-5 * width) / 36 : 0
+  const tx = tail * Math.cos(s.heading - angle),
+    ty = -tail * Math.sin(s.heading - angle)
+  const offset = (to: number, from: number) =>
+    (Math.min(0, to, from) + Math.max(0, to, from) - to) / 2
+  return {
+    rotation: (angle * 180) / Math.PI,
+    width,
+    x,
+    y,
+    offsetX: offset(x, tx),
+    offsetY: offset(y, ty),
+  }
+}
