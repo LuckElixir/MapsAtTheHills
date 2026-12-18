@@ -17,7 +17,8 @@ import {
   Check,
 } from 'lucide-react'
 import { dayPlan, type Stop } from './schedule'
-import { directions, resolve, rooms } from './routes'
+import { Atlas, Turns } from './Atlas'
+import { trace, resolve, rooms } from './routes'
 import './App.css'
 
 const sample: Stop[] = [
@@ -200,6 +201,7 @@ function Guide({
   demo: boolean
   back: () => void
 }) {
+  const [compact, setCompact] = useState(false)
   const [allDays, setAllDays] = useState(false)
   const [activeDay, setDay] = useState('A')
   const [q, setQ] = useState(
@@ -224,6 +226,21 @@ function Guide({
       copy.splice(j, 0, ...copy.splice(i, 1))
       save(copy)
     }
+    const trips = stops.map((stop, i) => {
+      const { room, period } = stop
+      const previous = i ? stops[i - 1].room : 'Main entrance'
+      const from = location(previous)
+      const to = location(room)
+      const noteKey = JSON.stringify([key, period, previous, room])
+      const note = notes[noteKey]
+      const same =
+        room.trim() &&
+        previous.trim().toUpperCase() === room.trim().toUpperCase()
+
+      const steps =
+        note?.trim() || !to ? [] : trace(from ?? 'Main entrance', to)
+      return { ...stop, steps, from, to, previous, same, note, noteKey }
+    })
     const missing = stops.filter((s) => !location(s.room))
     return (
       <section
@@ -263,6 +280,7 @@ function Guide({
             Day {day} · Quarter {q}
           </b>
         </div>
+        <Atlas trips={trips} key={JSON.stringify([key, stops, notes])} />
         <p className="note">
           Routes are approximate. Verify with staff and follow lunch
           restrictions. Start at the main entrance. Face out of each classroom
@@ -366,85 +384,90 @@ function Guide({
             No classes for this selection. Choose another day or add a class.
           </p>
         )}
-        {stops.map(({ period, course, room, block, time }, i) => {
-          const previous = i ? stops[i - 1].room : 'Main entrance'
-          const from = location(previous)
-          const to = location(room)
-          const noteKey = JSON.stringify([key, period, previous, room])
-          const note = notes[noteKey]
-          const same =
-            room.trim() &&
-            previous.trim().toUpperCase() === room.trim().toUpperCase()
-          const legs = same
-            ? ['Stay in ' + room + '.']
-            : to
-              ? directions(from ?? 'Main entrance', to)
-              : []
-          return (
-            <article key={i}>
-              <div className="period" title={block ? 'Block ' + block : period}>
-                {block ? 'B' + block : period || '—'}
-              </div>
-              <div>
-                <h2>
-                  {time && <small>{time} · </small>}
-                  {course || 'Class'} <span>{room || 'Room unknown'}</span>
-                </h2>
-                {to === 'Gymnasium' && !resolve(room) && (
-                  <p>
-                    Directions cover the main gym only. Confirm your section
-                    inside.
-                  </p>
-                )}
-                {editing && (
-                  <input
-                    className="legNote"
-                    aria-label={'Directions for stop ' + (i + 1)}
-                    placeholder="Override with confirmed directions"
-                    value={note ?? ''}
-                    onChange={(e) =>
-                      setNotes({ ...notes, [noteKey]: e.target.value })
-                    }
-                  />
-                )}
-                {note?.trim() ? (
-                  <p>
-                    <strong>My directions:</strong> {note}
-                  </p>
-                ) : (
-                  <>
-                    {!from && to && (
-                      <b>
-                        Previous room unmapped. These directions start at the
-                        main entrance.
-                      </b>
-                    )}
-                    {legs.length ? (
-                      <>
-                        <div className="leg">
-                          {from ?? (same ? previous : 'Main entrance')}{' '}
-                          <ArrowRight size={15} /> {to ?? room}
-                        </div>
-                        <ol>
-                          {legs.map((step, j) => (
-                            <li key={j}>{step}</li>
-                          ))}
-                        </ol>
-                      </>
-                    ) : (
-                      <p>Room unmapped. Ask staff for directions.</p>
-                    )}
-                  </>
-                )}
-              </div>
-            </article>
-          )
-        })}
+        {trips.map(
+          (
+            {
+              period,
+              course,
+              room,
+              block,
+              time,
+              from,
+              to,
+              previous,
+              same,
+              note,
+              noteKey,
+              steps,
+            },
+            i,
+          ) => {
+            return (
+              <article key={i}>
+                <div
+                  className="period"
+                  title={block ? 'Block ' + block : period}
+                >
+                  {i + 1}
+                </div>
+                <div>
+                  <h2>
+                    {time && <small>{time} · </small>}
+                    {block ? 'Block ' + block + ' · ' : period + ' · '}
+                    {course || 'Class'} <span>{room || 'Room unknown'}</span>
+                  </h2>
+                  {to === 'Gymnasium' && !resolve(room) && (
+                    <p>
+                      Directions cover the main gym only. Confirm your section
+                      inside.
+                    </p>
+                  )}
+                  {editing && (
+                    <input
+                      className="legNote"
+                      aria-label={'Directions for stop ' + (i + 1)}
+                      placeholder="Override with confirmed directions"
+                      value={note ?? ''}
+                      onChange={(e) =>
+                        setNotes({ ...notes, [noteKey]: e.target.value })
+                      }
+                    />
+                  )}
+                  {note?.trim() ? (
+                    <p>
+                      <strong>My directions:</strong> {note}
+                    </p>
+                  ) : (
+                    <>
+                      {!from && to && (
+                        <b>
+                          Previous room unmapped. These directions start at the
+                          main entrance.
+                        </b>
+                      )}
+                      {steps.length ? (
+                        <>
+                          <div className="leg">
+                            {from ?? (same ? previous : 'Main entrance')}{' '}
+                            <ArrowRight size={15} /> {to ?? room}
+                          </div>
+                          <Turns steps={steps} />
+                        </>
+                      ) : (
+                        <p>Room unmapped. Ask staff for directions.</p>
+                      )}
+                    </>
+                  )}
+                </div>
+              </article>
+            )
+          },
+        )}
       </section>
     )
   }
   return (
-    <main className="guide">
+    <main className={compact ? 'guide compact' : 'guide'}>
       <div className="tools">
         <button onClick={back}>
           <ArrowLeft size={17} />
@@ -466,6 +489,14 @@ function Guide({
             </>
           )}
         </button>
+        <label className="printAll">
+          <input
+            type="checkbox"
+            checked={compact}
+            onChange={(e) => setCompact(e.target.checked)}
+          />{' '}
+          Text-only print
+        </label>
         {days.length > 1 && !!stops.length && (
           <label className="printAll">
             <input

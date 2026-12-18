@@ -94,11 +94,36 @@ function turn(from: number, to: number) {
     (Math.abs(delta) < 70 ? 'Bear ' : 'Turn ') + (delta > 0 ? 'left' : 'right')
   )
 }
+export type Step = {
+  text: string
+  floor: number
+  a: XY
+  b: XY
+  heading: number
+  kind: 'walk' | 'stairs' | 'orient' | 'arrive' | 'stay' | 'exit'
+}
 export function directions(from: string, to: string) {
+  return trace(from, to)
+    .filter((s) => !s.text.startsWith('Exit '))
+    .map((s) => s.text)
+}
+export function trace(from: string, to: string): Step[] {
   const starts = doors.get(from),
     ends = doors.get(to)
   if (!starts || !ends) return []
-  if (from === to) return ['Stay in ' + to + '.']
+  if (from === to) {
+    const { node } = starts[0]
+    return [
+      {
+        text: 'Stay in ' + to + '.',
+        kind: 'stay',
+        a: node.xy,
+        b: node.xy,
+        heading: 0,
+        floor: node.floor,
+      },
+    ]
+  }
   const [{ start, end, path }] = starts
     .flatMap((start) =>
       ends.map((end) => ({
@@ -109,10 +134,21 @@ export function directions(from: string, to: string) {
     )
     .sort((a, b) => a.cost - b.cost)
   if (!path.length) return []
-  const steps: string[] = []
+  const steps: Step[] = []
   let heading = angle(start.outside, start.node.xy)
-  if (from === entrance) steps.push('Walk in to the first hallway.')
-  else if (starts.length > 1) {
+  function add(kind: Step['kind'], floor: number, a: XY, b: XY, text: string) {
+    steps.push({ kind, floor, a, b, text, heading })
+  }
+  add(
+    'exit',
+    start.node.floor,
+    start.outside,
+    start.node.xy,
+    from === entrance
+      ? 'Walk in to the first hallway.'
+      : 'Exit ' + from + ' into the hall.',
+  )
+  if (starts.length > 1) {
     const near = [...doors]
       .filter(([code]) => code !== from && code !== entrance)
       .flatMap(([code, locations]) =>
@@ -121,7 +157,7 @@ export function directions(from: string, to: string) {
           .map((d) => ({ code, dist: distance(start.outside, d.outside) })),
       )
       .sort((a, b) => a.dist - b.dist)[0]
-    steps.push('Use the exit near ' + near.code + '.')
+    steps[0].text = 'Use the exit near ' + near.code + '.'
   }
   for (let i = 0; i < path.length - 1;) {
     const a = path[i],
@@ -129,7 +165,11 @@ export function directions(from: string, to: string) {
     if (a.floor !== b.floor) {
       const side = a.xy[0] === 0
       const name = side ? 'main' : a.xy[0] < 0 ? 'west' : 'east'
-      steps.push(
+      add(
+        'stairs',
+        a.floor,
+        a.xy,
+        a.xy,
         'Take the ' +
           name +
           ' stairs ' +
@@ -138,7 +178,11 @@ export function directions(from: string, to: string) {
       )
       // Orient the walker by the stair opening, independent of flight direction.
       heading = side ? Math.PI / 2 : a.xy[0] < 0 ? 0 : Math.PI
-      steps.push(
+      add(
+        'orient',
+        b.floor,
+        b.xy,
+        b.xy,
         side
           ? 'Face away from the main entrance.'
           : 'Face the hall with the stairs behind you.',
@@ -159,7 +203,11 @@ export function directions(from: string, to: string) {
       .flatMap((n) => n.labels)
       .find((n) => n !== to && n !== from)
     const meters = Math.max(1, Math.round(distance(a.xy, path[j].xy)))
-    steps.push(
+    add(
+      'walk',
+      a.floor,
+      a.xy,
+      path[j].xy,
       turn(heading, direction) +
         ' for ~' +
         meters +
@@ -178,6 +226,12 @@ export function directions(from: string, to: string) {
       : last === 'Turn around'
         ? 'behind you'
         : 'straight ahead'
-  steps.push(to + ' is ' + where + '.')
+  add(
+    'arrive',
+    end.node.floor,
+    end.node.xy,
+    end.outside,
+    to + ' is ' + where + '.',
+  )
   return steps
 }

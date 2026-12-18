@@ -107,3 +107,25 @@ test('rotation table keeps wrapped courses and separates day columns', () => {
     ],
   )
 })
+
+test('visual directions follow the route and change levels only at stairs', async () => {
+  const { trace } = await import('../src/routes.ts')
+  for (const room of rooms) {
+    for (const [a, b] of [
+      ['Main entrance', room],
+      [room, 'D39'],
+    ]) {
+      const steps = trace(a, b)
+      assert.ok(steps.length)
+      for (const [i, step] of steps.entries()) {
+        assert.ok([...step.a, ...step.b, step.heading].every(Number.isFinite))
+        if (!i) continue
+        assert.deepEqual(steps[i - 1].b, step.a)
+        assert.equal(
+          step.floor !== steps[i - 1].floor,
+          steps[i - 1].kind === 'stairs',
+        )
+      }
+    }
+  }
+})
