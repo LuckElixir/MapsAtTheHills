@@ -1,122 +1,583 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useRef, useState } from 'react'
+import {
+  ArrowRight,
+  FileText,
+  LockKeyhole,
+  MapPin,
+  Printer,
+  Route,
+  Upload,
+  CloudUpload,
+  ArrowUp,
+  ArrowDown,
+  Trash2,
+  Plus,
+  ArrowLeft,
+  Pencil,
+  Check,
+} from 'lucide-react'
+import { dayPlan, type Stop } from './schedule'
+import { directions, resolve, rooms } from './routes'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+const sample: Stop[] = [
+  'English,D17',
+  'Biology,D11',
+  'Geometry,D43',
+  'World History,D57',
+  'Music,N02',
+  'Art,E04',
+  'Physical Education,Gymnasium',
+  'Algebra,D39',
+].map((pair, i) => {
+  const [course, room] = pair.split(',')
+  return { course, room, period: String(i + 1), term: 'FY', days: 'ABCD' }
+})
+// A numbered gym assignment can only be routed to the shared gym doors.
+function location(room: string) {
+  return /^GYM\s*\d*$/i.test(room.trim()) ? 'Gymnasium' : resolve(room)
+}
+const blank: Stop = {
+  period: '1',
+  room: '',
+  course: '',
+  term: 'FY',
+  days: 'ABCD',
+}
+const steps = [
+  [CloudUpload, 'Upload your schedule', 'Choose your PHHS schedule PDF.'],
+  [Route, 'Get your route', 'Review directions between classes.'],
+  [Printer, 'Print and go', 'Take your guide to school on paper.'],
+] as const
 
+function Uploader({ open }: { open: (rows: Stop[], skipped: number) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [drag, setDrag] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function read(file?: File) {
+    if (!file || busy) return
+    if (file.size > 10_000_000 || !/\.pdf$/i.test(file.name)) {
+      setError('Choose a PDF up to 10 MB.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const { readSchedule } = await import('./pdf')
+      const { rows, skipped } = await readSchedule(file)
+      open(rows, skipped)
+    } catch {
+      setError(
+        'Couldn’t read the schedule. Try the original PHHS PDF with selectable text, or enter classes manually.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+    <div
+      className="uploadBox"
+      onDragOver={(e) => {
+        e.preventDefault()
+        setDrag(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        setDrag(false)
+        read(e.dataTransfer.files[0])
+      }}
+    >
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept=".pdf,application/pdf"
+        onChange={(e) => {
+          read(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+      <button
+        disabled={busy}
+        type="button"
+        className={'drop ' + (drag ? 'drag' : '')}
+        onClick={() => input.current?.click()}
+      >
+        <svg
+          width="106"
+          height="90"
+          viewBox="0 0 106 90"
+          fill="none"
+          aria-hidden="true"
         >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+          <circle cx="52" cy="45" r="43" fill="#e5efff" />
+          <path
+            d="M29 19L66 10l14 55-41 10z"
+            fill="#94bafd"
+            stroke="#6098fc"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M36 14h27l14 14v42H36z"
+            stroke="#2b68e8"
+            strokeWidth="2.6"
+            fill="white"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M63 15v14h13"
+            stroke="#2b68e8"
+            strokeWidth="2.6"
+            fill="#c2daff"
+          />
+          <path
+            d="M45 37h22M45 45h19M45 53h11"
+            stroke="#91b9ff"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <circle
+            cx="73"
+            cy="65"
+            r="17"
+            fill="#2563eb"
+            stroke="white"
+            strokeWidth="2"
+          />
+          <path
+            d="M73 73V57m-7 7 7-7 7 7"
+            stroke="white"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M12 28l6 4m-6 9H4m85-18 4-6m-1 15 8-2"
+            stroke="#538afa"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        </svg>
+        <strong>
+          {busy
+            ? 'Reading schedule…'
+            : drag
+              ? 'Drop your PDF here'
+              : 'Upload your schedule'}
+        </strong>
+        <span>Drag and drop your PDF here</span>
+        <span className="primary">
+          <Upload size={19} />
+          {busy ? 'Reading…' : 'Choose PDF'}
+        </span>
+        <small>PDF only · Up to 10 MB</small>
+      </button>
+      {error ? (
+        <p role="alert">{error}</p>
+      ) : (
+        <div className="privacy">
+          <LockKeyhole size={15} />
+          Your schedule stays on this device
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      )}
+    </div>
   )
 }
 
-export default App
+function Guide({
+  rows,
+  skipped,
+  demo,
+  back,
+}: {
+  rows: Stop[]
+  skipped: number
+  demo: boolean
+  back: () => void
+}) {
+  const [allDays, setAllDays] = useState(false)
+  const [activeDay, setDay] = useState('A')
+  const [q, setQ] = useState(
+    rows.some((s) => s.block) ? Number(rows[0].term.slice(-1)) : 1,
+  )
+  const [edits, setEdits] = useState<Record<string, Stop[]>>({})
+  const [notes, setNotes] = useState<Record<string, string>>({})
+  const [editingActive, setEditing] = useState(!rows.length)
+  const plan = (d: string) => edits[d + q] ?? dayPlan(rows, d, q)
+  const days = [...'ABCD'].filter((d) => plan(d).length)
+  const stops = plan(activeDay)
+  const printAll = allDays && days.length > 1 && !!stops.length
+  function sheet(day: string) {
+    const key = day + q
+    const stops = plan(day)
+    const editing = day === activeDay && editingActive
+    function save(next: Stop[]) {
+      setEdits({ ...edits, [key]: next })
+    }
+    function move(i: number, j: number) {
+      const copy = stops.slice()
+      copy.splice(j, 0, ...copy.splice(i, 1))
+      save(copy)
+    }
+    const missing = stops.filter((s) => !location(s.room))
+    return (
+      <section
+        key={day}
+        className={day === activeDay ? 'sheet' : 'sheet extraDay'}
+      >
+        <div className="sheetHead">
+          <div>
+            <div className="school">Parsippany Hills High School</div>
+            <h1>{demo ? 'Sample' : 'My'} class guide</h1>
+          </div>
+          <div className="selectors">
+            <select
+              aria-label="School day"
+              value={day}
+              onChange={(e) => setDay(e.target.value)}
+            >
+              {[...'ABCD'].map((d) => (
+                <option key={d} value={d}>
+                  Day {d}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Quarter"
+              value={q}
+              onChange={(e) => setQ(Number(e.target.value))}
+            >
+              {[1, 2, 3, 4].map((n) => (
+                <option key={n} value={n}>
+                  Quarter {n}
+                </option>
+              ))}
+            </select>
+          </div>
+          <b className="printOnly">
+            Day {day} · Quarter {q}
+          </b>
+        </div>
+        <p className="note">
+          Routes are approximate. Verify with staff and follow lunch
+          restrictions. Start at the main entrance. Face out of each classroom
+          before following directions.
+        </p>
+        <p className="screen">
+          Check the rotation before printing. Lunch defaults to the cafeteria.
+          Edits apply to Day {day}, Quarter {q} only and clear when you leave.
+        </p>
+        {!!skipped && (
+          <p role="alert">
+            {skipped} schedule row(s) couldn’t be read. Compare with your PDF
+            and add any missing classes.
+          </p>
+        )}
+        {!!missing.length && (
+          <p className="warning">
+            Unmapped rooms:{' '}
+            {[...new Set(missing.map((s) => s.room || 'Blank'))].join(', ')}.
+            Confirm with staff.
+            {!editing && (
+              <button onClick={() => setEditing(true)}>Edit rooms</button>
+            )}
+          </p>
+        )}
+        {editing && (
+          <div className="editor">
+            <h2>
+              Edit Day {day} · Q{q}
+            </h2>
+            <p>
+              Use the arrows to change the order. Select a mapped room or enter
+              a room code. Add your own directions below each class in the
+              guide.
+            </p>
+            <datalist id="rooms">
+              {rooms.map((r) => (
+                <option key={r} value={r} />
+              ))}
+            </datalist>
+            {stops.map((s, i) => (
+              <div key={i} className="editRow">
+                {(['period', 'course', 'room'] as const).map((field) => (
+                  <input
+                    key={field}
+                    aria-label={field + ' ' + (i + 1)}
+                    placeholder={field}
+                    list={field === 'room' ? 'rooms' : undefined}
+                    value={s[field]}
+                    onChange={(e) =>
+                      save(
+                        stops.map((item, j) =>
+                          j === i
+                            ? {
+                                ...item,
+                                ...(field === 'period'
+                                  ? { block: undefined, time: undefined }
+                                  : {}),
+                                [field]: e.target.value,
+                              }
+                            : item,
+                        ),
+                      )
+                    }
+                  />
+                ))}
+                <button
+                  disabled={!i}
+                  aria-label={'Move up ' + (i + 1)}
+                  onClick={() => move(i, i - 1)}
+                >
+                  <ArrowUp />
+                </button>
+                <button
+                  disabled={i === stops.length - 1}
+                  aria-label={'Move down ' + (i + 1)}
+                  onClick={() => move(i, i + 1)}
+                >
+                  <ArrowDown />
+                </button>
+                <button
+                  aria-label={'Remove ' + (i + 1)}
+                  onClick={() => save(stops.filter((_, j) => j !== i))}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            ))}
+            <button
+              onClick={() =>
+                save([...stops, { ...blank, period: String(stops.length + 1) }])
+              }
+            >
+              <Plus />
+              Add class
+            </button>
+          </div>
+        )}
+        {!stops.length && (
+          <p>
+            No classes for this selection. Choose another day or add a class.
+          </p>
+        )}
+        {stops.map(({ period, course, room, block, time }, i) => {
+          const previous = i ? stops[i - 1].room : 'Main entrance'
+          const from = location(previous)
+          const to = location(room)
+          const noteKey = JSON.stringify([key, period, previous, room])
+          const note = notes[noteKey]
+          const same =
+            room.trim() &&
+            previous.trim().toUpperCase() === room.trim().toUpperCase()
+          const legs = same
+            ? ['Stay in ' + room + '.']
+            : to
+              ? directions(from ?? 'Main entrance', to)
+              : []
+          return (
+            <article key={i}>
+              <div className="period" title={block ? 'Block ' + block : period}>
+                {block ? 'B' + block : period || '—'}
+              </div>
+              <div>
+                <h2>
+                  {time && <small>{time} · </small>}
+                  {course || 'Class'} <span>{room || 'Room unknown'}</span>
+                </h2>
+                {to === 'Gymnasium' && !resolve(room) && (
+                  <p>
+                    Directions cover the main gym only. Confirm your section
+                    inside.
+                  </p>
+                )}
+                {editing && (
+                  <input
+                    className="legNote"
+                    aria-label={'Directions for stop ' + (i + 1)}
+                    placeholder="Override with confirmed directions"
+                    value={note ?? ''}
+                    onChange={(e) =>
+                      setNotes({ ...notes, [noteKey]: e.target.value })
+                    }
+                  />
+                )}
+                {note?.trim() ? (
+                  <p>
+                    <strong>My directions:</strong> {note}
+                  </p>
+                ) : (
+                  <>
+                    {!from && to && (
+                      <b>
+                        Previous room unmapped. These directions start at the
+                        main entrance.
+                      </b>
+                    )}
+                    {legs.length ? (
+                      <>
+                        <div className="leg">
+                          {from ?? (same ? previous : 'Main entrance')}{' '}
+                          <ArrowRight size={15} /> {to ?? room}
+                        </div>
+                        <ol>
+                          {legs.map((step, j) => (
+                            <li key={j}>{step}</li>
+                          ))}
+                        </ol>
+                      </>
+                    ) : (
+                      <p>Room unmapped. Ask staff for directions.</p>
+                    )}
+                  </>
+                )}
+              </div>
+            </article>
+          )
+        })}
+      </section>
+    )
+  }
+  return (
+    <main className="guide">
+      <div className="tools">
+        <button onClick={back}>
+          <ArrowLeft size={17} />
+          Start over
+        </button>
+        <button
+          className="secondary"
+          onClick={() => setEditing(!editingActive)}
+        >
+          {editingActive ? (
+            <>
+              <Check />
+              Done editing
+            </>
+          ) : (
+            <>
+              <Pencil />
+              Edit classes
+            </>
+          )}
+        </button>
+        {days.length > 1 && !!stops.length && (
+          <label className="printAll">
+            <input
+              type="checkbox"
+              checked={printAll}
+              onChange={(e) => setAllDays(e.target.checked)}
+            />{' '}
+            Print all days
+          </label>
+        )}
+        <button
+          disabled={!stops.length && !printAll}
+          className="primary"
+          onClick={() => window.print()}
+        >
+          <Printer />
+          Print guide
+        </button>
+      </div>
+      {(printAll
+        ? [...'ABCD'].filter((d) => d === activeDay || days.includes(d))
+        : [activeDay]
+      ).map(sheet)}
+    </main>
+  )
+}
+
+export default function App() {
+  const [guide, setGuide] = useState<{
+    rows: Stop[]
+    skipped: number
+    demo: boolean
+  }>()
+  function open(rows: Stop[], skipped = 0, demo = false) {
+    setGuide({ rows, skipped, demo })
+    window.scrollTo(0, 0)
+  }
+  function back() {
+    setGuide(undefined)
+    window.scrollTo(0, 0)
+  }
+  return (
+    <>
+      <header>
+        <nav>
+          <button className="brand" onClick={back}>
+            <img src="./favicon.svg" alt="" />
+            Maps at the Hills
+          </button>
+          {!guide && (
+            <>
+              <a href="#how">How it works</a>
+              <button
+                className="secondary"
+                onClick={() => open(sample, 0, true)}
+              >
+                <FileText />
+                Sample guide
+              </button>
+            </>
+          )}
+        </nav>
+      </header>
+      {guide ? (
+        <Guide {...guide} back={back} />
+      ) : (
+        <main>
+          <section className="hero">
+            <div className="wrap">
+              <div className="intro">
+                <div className="school">
+                  <MapPin size={17} strokeWidth={2.5} />
+                  Parsippany Hills High School
+                </div>
+                <h1>
+                  Find your way
+                  <br />
+                  around <em>the Hills.</em>
+                </h1>
+                <p>
+                  Turn your class schedule into printable, turn‑by‑turn
+                  directions. No phone needed.
+                </p>
+              </div>
+              <div className="action">
+                <Uploader open={open} />
+                <button className="manual" onClick={() => open([])}>
+                  Enter classes manually <ArrowRight size={16} />
+                </button>
+              </div>
+            </div>
+          </section>
+          <section id="how">
+            <h2>How it works</h2>
+            <div className="steps">
+              {steps.map(([Icon, title, desc], i) => (
+                <div key={title}>
+                  <span>
+                    <Icon size={28} />
+                  </span>
+                  <div>
+                    <h3>
+                      {i + 1}. {title}
+                    </h3>
+                    <p>{desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </main>
+      )}
+    </>
+  )
+}

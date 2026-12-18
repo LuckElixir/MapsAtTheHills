@@ -1,0 +1,183 @@
+import campus from './campus.json' with { type: 'json' }
+
+type XY = number[]
+type Node = {
+  xy: XY
+  floor: number
+  edges: Map<Node, number>
+  labels: string[]
+}
+type Door = { node: Node; outside: XY }
+const graph = new Map<string, Node>()
+const doors = new Map<string, Door[]>()
+const distance = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1])
+const angle = (a: XY, b: XY) => Math.atan2(b[1] - a[1], b[0] - a[0])
+
+function vertex(floor: number, xy: XY) {
+  const key = [floor, ...xy].join()
+  if (!graph.has(key))
+    graph.set(key, { xy, floor, edges: new Map(), labels: [] })
+  return graph.get(key)!
+}
+function link(a: Node, b: Node, cost = distance(a.xy, b.xy)) {
+  if (a === b) return
+  a.edges.set(b, cost)
+  b.edges.set(a, cost)
+}
+
+// Split each centerline at every projected doorway so nearby rooms share a hall.
+campus.forEach(({ segments, doors: entries }, floor) => {
+  const lines = segments.map((line) => line.map((p) => vertex(floor, p)))
+  for (const [code, data] of Object.entries(entries)) {
+    const portals: Door[] = []
+    for (const [index, p, outside] of data as [number, XY, XY][]) {
+      const node = vertex(floor, p)
+      node.labels.push(code)
+      lines[index].push(node)
+      portals.push({ node, outside })
+    }
+    doors.set(code, portals)
+  }
+  for (const line of lines) {
+    const start = line[0].xy
+    line.sort((a, b) => distance(a.xy, start) - distance(b.xy, start))
+    line.slice(1).forEach((b, i) => link(line[i], b))
+  }
+})
+const entrance = 'Main entrance'
+const front = [0, 11.51]
+doors.set(entrance, [{ node: vertex(0, front), outside: [0, 1.54] }])
+for (const p of [front, [-31.81, 39.06], [31.81, 39.06]])
+  link(vertex(0, p), vertex(1, p), 12)
+
+export const rooms = [...doors.keys()].sort()
+export function resolve(input: string) {
+  const code = input
+    .trim()
+    .toUpperCase()
+    .replace(/^([A-Z])-([0-9])/, '$1$2')
+    .replace(/^([A-Z])(\d)$/, '$10$2')
+  return rooms.find((r) => r.toUpperCase() === code)
+}
+function shortest(start: Node, end: Node) {
+  const prev = new Map<Node, Node>()
+  const costs = new Map([[start, 0]])
+  const queue = new Set([start])
+  while (queue.size) {
+    const a = [...queue].reduce((best, n) =>
+      costs.get(n)! < costs.get(best)! ? n : best,
+    )
+    if (a === end) {
+      const path = [a]
+      while (prev.has(path[0])) path.unshift(prev.get(path[0])!)
+      return { path, cost: costs.get(a)! }
+    }
+    queue.delete(a)
+    for (const [b, cost] of a.edges) {
+      const next = costs.get(a)! + cost
+      if (next < (costs.get(b) ?? Infinity)) {
+        prev.set(b, a)
+        costs.set(b, next)
+        queue.add(b)
+      }
+    }
+  }
+  return { path: [], cost: Infinity }
+}
+
+function turn(from: number, to: number) {
+  const delta =
+    (Math.atan2(Math.sin(to - from), Math.cos(to - from)) * 180) / Math.PI
+  if (Math.abs(delta) < 20) return 'Continue straight'
+  if (Math.abs(delta) > 155) return 'Turn around'
+  return (
+    (Math.abs(delta) < 70 ? 'Bear ' : 'Turn ') + (delta > 0 ? 'left' : 'right')
+  )
+}
+export function directions(from: string, to: string) {
+  const starts = doors.get(from),
+    ends = doors.get(to)
+  if (!starts || !ends) return []
+  if (from === to) return ['Stay in ' + to + '.']
+  const [{ start, end, path }] = starts
+    .flatMap((start) =>
+      ends.map((end) => ({
+        start,
+        end,
+        ...shortest(start.node, end.node),
+      })),
+    )
+    .sort((a, b) => a.cost - b.cost)
+  if (!path.length) return []
+  const steps: string[] = []
+  let heading = angle(start.outside, start.node.xy)
+  if (from === entrance) steps.push('Walk in to the first hallway.')
+  else if (starts.length > 1) {
+    const near = [...doors]
+      .filter(([code]) => code !== from && code !== entrance)
+      .flatMap(([code, locations]) =>
+        locations
+          .filter((d) => d.node.floor === start.node.floor)
+          .map((d) => ({ code, dist: distance(start.outside, d.outside) })),
+      )
+      .sort((a, b) => a.dist - b.dist)[0]
+    steps.push('Use the exit near ' + near.code + '.')
+  }
+  for (let i = 0; i < path.length - 1;) {
+    const a = path[i],
+      b = path[i + 1]
+    if (a.floor !== b.floor) {
+      const side = a.xy[0] === 0
+      const name = side ? 'main' : a.xy[0] < 0 ? 'west' : 'east'
+      steps.push(
+        'Take the ' +
+          name +
+          ' stairs ' +
+          (b.floor ? 'up to the upper' : 'down to the ground') +
+          ' floor.',
+      )
+      // Orient the walker by the stair opening, independent of flight direction.
+      heading = side ? Math.PI / 2 : a.xy[0] < 0 ? 0 : Math.PI
+      steps.push(
+        side
+          ? 'Face away from the main entrance.'
+          : 'Face the hall with the stairs behind you.',
+      )
+      i++
+      continue
+    }
+    const direction = angle(a.xy, b.xy)
+    let j = i + 1
+    while (
+      j + 1 < path.length &&
+      path[j + 1].floor === a.floor &&
+      turn(direction, angle(path[j].xy, path[j + 1].xy)) === 'Continue straight'
+    )
+      j++
+    const landmark = path
+      .slice(i + 1, j + 1)
+      .flatMap((n) => n.labels)
+      .find((n) => n !== to && n !== from)
+    const meters = Math.max(1, Math.round(distance(a.xy, path[j].xy)))
+    steps.push(
+      turn(heading, direction) +
+        ' for ~' +
+        meters +
+        ' m' +
+        (landmark ? ', past ' + landmark : '') +
+        '.',
+    )
+    heading = direction
+    i = j
+  }
+  const last = turn(heading, angle(end.node.xy, end.outside))
+  const where = last.includes('left')
+    ? 'on your left'
+    : last.includes('right')
+      ? 'on your right'
+      : last === 'Turn around'
+        ? 'behind you'
+        : 'straight ahead'
+  steps.push(to + ' is ' + where + '.')
+  return steps
+}
